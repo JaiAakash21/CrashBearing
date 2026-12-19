@@ -1,0 +1,253 @@
+{
+  "events": [
+    {
+      "action": "resolve",
+      "assessment": {
+        "answered_question_ids": [],
+        "decision": null,
+        "engine": {
+          "candidates": [
+            {
+              "edge_id": "e1",
+              "evidence": [
+                {
+                  "explanation": "Test fixture match",
+                  "family": "landmark",
+                  "fuzzy": false,
+                  "support": 1.0,
+                  "weight": 3
+                }
+              ],
+              "score": 3.0
+            },
+            {
+              "edge_id": "e2",
+              "evidence": [
+                {
+                  "explanation": "Test fixture match",
+                  "family": "landmark",
+                  "fuzzy": false,
+                  "support": 1.0,
+                  "weight": 3
+                }
+              ],
+              "score": 3.0
+            }
+          ],
+          "question": {
+            "field": "road_ref",
+            "id": "q-road",
+            "options": [
+              {
+                "id": "main",
+                "label": "Main",
+                "value": "Demo Main"
+              },
+              {
+                "id": "service",
+                "label": "Service",
+                "value": "Demo Service"
+              }
+            ],
+            "prompt": "Which fictional road?"
+          },
+          "state": "AMBIGUOUS",
+          "warnings": []
+        },
+        "observations": {
+          "caller": {
+            "at_scene": "unknown",
+            "observed_at": null,
+            "position": null,
+            "radius_m": null
+          },
+          "case_id": "contract-example",
+          "dataset_version": "contract-smoke-v1",
+          "direction": null,
+          "landmark": "Demo gate",
+          "region": "demo",
+          "relation": null,
+          "road_ref": null,
+          "scenario_clock": "2026-12-19T08:00:00Z",
+          "synthetic": true
+        },
+        "recorded_at": "2026-12-19T08:00:00Z",
+        "revision": 1,
+        "run_id": "example-run",
+        "schema_version": "1.0",
+        "state": "AMBIGUOUS"
+      },
+      "clarification": null
+    },
+    {
+      "action": "clarify",
+      "assessment": {
+        "answered_question_ids": [
+          "q-road"
+        ],
+        "decision": null,
+        "engine": {
+          "candidates": [
+            {
+              "edge_id": "e1",
+              "evidence": [
+                {
+                  "explanation": "Test fixture match",
+                  "family": "landmark",
+                  "fuzzy": false,
+                  "support": 1.0,
+                  "weight": 3
+                },
+                {
+                  "explanation": "Test fixture road comparison",
+                  "family": "road_region",
+                  "fuzzy": false,
+                  "support": 1.0,
+                  "weight": 3
+                }
+              ],
+              "score": 6.0
+            },
+            {
+              "edge_id": "e2",
+              "evidence": [
+                {
+                  "explanation": "Test fixture match",
+                  "family": "landmark",
+                  "fuzzy": false,
+                  "support": 1.0,
+                  "weight": 3
+                },
+                {
+                  "explanation": "Test fixture road comparison",
+                  "family": "road_region",
+                  "fuzzy": false,
+                  "support": -1.0,
+                  "weight": 3
+                }
+              ],
+              "score": 0.0
+            }
+          ],
+          "question": null,
+          "state": "PROVISIONAL",
+          "warnings": []
+        },
+        "observations": {
+          "caller": {
+            "at_scene": "unknown",
+            "observed_at": null,
+            "position": null,
+            "radius_m": null
+          },
+          "case_id": "contract-example",
+          "dataset_version": "contract-smoke-v1",
+          "direction": null,
+          "landmark": "Demo gate",
+          "region": "demo",
+          "relation": null,
+          "road_ref": "Demo Main",
+          "scenario_clock": "2026-12-19T08:00:00Z",
+          "synthetic": true
+        },
+        "recorded_at": "2026-12-19T08:00:00Z",
+        "revision": 2,
+        "run_id": "example-run",
+        "schema_version": "1.0",
+        "state": "PROVISIONAL"
+      },
+      "clarification": {
+        "answer": "main",
+        "question_id": "q-road",
+        "revision": 1,
+        "run_id": "example-run"
+      }
+    },
+    {
+      "action": "confirm",
+      "assessment": {
+        "answered_question_ids": [
+          "q-road"
+        ],
+        "decision": {
+          "edge_id": "e1",
+          "mode": "confirm",
+          "reason": "Example operator decision; synthetic only",
+          "recorded_at": "2026-12-19T08:00:00Z"
+        },
+        "engine": {
+          "candidates": [
+            {
+              "edge_id": "e1",
+              "evidence": [
+                {
+                  "explanation": "Test fixture match",
+                  "family": "landmark",
+                  "fuzzy": false,
+                  "support": 1.0,
+                  "weight": 3
+                },
+                {
+                  "explanation": "Test fixture road comparison",
+                  "family": "road_region",
+                  "fuzzy": false,
+                  "support": 1.0,
+                  "weight": 3
+                }
+              ],
+              "score": 6.0
+            },
+            {
+              "edge_id": "e2",
+              "evidence": [
+                {
+                  "explanation": "Test fixture match",
+                  "family": "landmark",
+                  "fuzzy": false,
+                  "support": 1.0,
+                  "weight": 3
+                },
+                {
+                  "explanation": "Test fixture road comparison",
+                  "family": "road_region",
+                  "fuzzy": false,
+                  "support": -1.0,
+                  "weight": 3
+                }
+              ],
+              "score": 0.0
+            }
+          ],
+          "question": null,
+          "state": "PROVISIONAL",
+          "warnings": []
+        },
+        "observations": {
+          "caller": {
+            "at_scene": "unknown",
+            "observed_at": null,
+            "position": null,
+            "radius_m": null
+          },
+          "case_id": "contract-example",
+          "dataset_version": "contract-smoke-v1",
+          "direction": null,
+          "landmark": "Demo gate",
+          "region": "demo",
+          "relation": null,
+          "road_ref": "Demo Main",
+          "scenario_clock": "2026-12-19T08:00:00Z",
+          "synthetic": true
+        },
+        "recorded_at": "2026-12-19T08:00:00Z",
+        "revision": 3,
+        "run_id": "example-run",
+        "schema_version": "1.0",
+        "state": "OPERATOR_CONFIRMED"
+      },
+      "clarification": null
+    }
+  ],
+  "run_id": "example-run",
+  "schema_version": "1.0"
+}

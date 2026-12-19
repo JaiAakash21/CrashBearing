@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "version": "contract-smoke-v1",
+  "synthetic": true,
+  "coordinate_system": "local_metric_xy",
+  "source": "Fictional contract smoke fixture only; not a map or evaluation dataset",
+  "regions": ["demo"],
+  "nodes": [
+    {"id":"n1","point":{"x":0,"y":0},"source":"fictional"},
+    {"id":"n2","point":{"x":100,"y":0},"source":"fictional"},
+    {"id":"n3","point":{"x":0,"y":20},"source":"fictional"},
+    {"id":"n4","point":{"x":100,"y":20},"source":"fictional"}
+  ],
+  "edges": [
+    {"id":"e1","region":"demo","from_node":"n1","to_node":"n2","geometry":[{"x":0,"y":0},{"x":100,"y":0}],"road_ref":"Demo Main","road_name":"Fictional Main","road_class":"highway","direction":"eastbound","access":"allowed","connector":false,"source":"fictional"},
+    {"id":"e2","region":"demo","from_node":"n4","to_node":"n3","geometry":[{"x":100,"y":20},{"x":0,"y":20}],"road_ref":"Demo Service","road_name":"Fictional Service","road_class":"service","direction":"westbound","access":"allowed","connector":false,"source":"fictional"}
+  ],
+  "landmarks": [{"id":"l1","region":"demo","label":"Demo gate","aliases":["Gate"],"point":{"x":50,"y":10},"related_edge_ids":["e1","e2"],"kind":"fictional_gate","source":"fictional"}]
+}

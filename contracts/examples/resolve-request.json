@@ -1,0 +1,19 @@
+{
+  "observations": {
+    "caller": {
+      "at_scene": "unknown",
+      "observed_at": null,
+      "position": null,
+      "radius_m": null
+    },
+    "case_id": "contract-example",
+    "dataset_version": "contract-smoke-v1",
+    "direction": null,
+    "landmark": "Demo gate",
+    "region": "demo",
+    "relation": null,
+    "road_ref": null,
+    "scenario_clock": "2026-12-19T08:00:00Z",
+    "synthetic": true
+  }
+}

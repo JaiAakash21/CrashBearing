@@ -1,0 +1,8 @@
+[
+  {"title":"Ambiguous contract example (not evaluation)","observations":{
+    "case_id":"contract-example","synthetic":true,"dataset_version":"contract-smoke-v1",
+    "scenario_clock":"2026-12-19T08:00:00Z","region":"demo",
+    "road_ref":null,"landmark":"Demo gate","relation":null,"direction":null,
+    "caller":{"at_scene":"unknown","position":null,"radius_m":null,"observed_at":null}
+  }}
+]

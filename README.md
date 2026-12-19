@@ -1,0 +1,48 @@
+# CrashBearing — Member 1 backend starter
+
+**IIT Madras Road Safety Hackathon 2027 · Track 3**  
+Help responders find the crash, not just the caller.
+
+This is the **local Member 1 implementation checkpoint**, not the integrated project or an emergency-service tool. All input is fictional. No network emergency integration, patient data, ambulance dispatch, routing recommendation or operational use.
+
+## Run locally
+
+Python 3.12. In the repository root:
+
+```sh
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r backend/requirements.txt
+python -m unittest discover -s backend/tests -v
+python -m contracts.export
+```
+
+To start with the tiny contract fixture (not Member 2's evaluation data):
+
+```sh
+# Linux/macOS
+export CRASHBEARING_DATA_DIR=contracts/examples
+# Windows PowerShell alternative: $env:CRASHBEARING_DATA_DIR = "contracts/examples"
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000/docs for interactive API docs. Send
+`contracts/examples/resolve-request.json` to POST /resolve. Until the resolver is integrated, /health intentionally returns HTTP 503 (not ready), and /resolve returns INSUFFICIENT with an explicit warning.
+Without the environment override, the API expects Member 2's files at `data/synthetic/dataset.json` and `data/synthetic/scenarios.json`. If missing or invalid, data-dependent endpoints return HTTP 503.
+Run only on loopback for this local prototype; there is no login, authorization or production security perimeter.
+
+## Parallel development contract
+
+- Member 1: `backend/app/models.py`, `main.py`, `store.py`, contracts, API integration.
+- Member 2: implement `backend/app/resolver/__init__.py` exporting `assess(dataset, observations, answered_question_ids)`, return an `EngineResult`; own `data/synthetic/` and resolver tests.
+- Member 3: frontend consuming `contracts/openapi.json`, `contracts/examples/*-request.json` and response examples. Those response examples are test doubles, **not actual resolver output**. Replace all UI mocks before submission. `Assessment.engine` contains candidates, evidence, question and warnings; `Assessment.state` is the current workflow state. The local map uses x/y in metres, not latitude/longitude.
+- Member 4: independent evaluation under `evaluation/`; never expose held-out labels through API data or the resolver. Run tests again on the final integrated commit.
+
+See [integration contract](docs/INTEGRATION.md) for API semantics, error handling and dependency handoffs.
+
+## Verification status
+
+15 automated contract/API tests; injected test double only. No claim of resolution precision, validated location accuracy, end-to-end UI, final benchmark, or field performance.
+CI workflow is prepared but has not run remotely. Backend uses local SQLite for audit; set `CRASHBEARING_AUDIT_DB` to choose its path (default `.local/audit.sqlite3`).
+Do not include local DBs, real data, keys, virtualenvs or caches in submission ZIP.

@@ -1,0 +1,80 @@
+{
+  "answered_question_ids": [
+    "q-road"
+  ],
+  "decision": {
+    "edge_id": "e1",
+    "mode": "confirm",
+    "reason": "Example operator decision; synthetic only",
+    "recorded_at": "2026-12-19T08:00:00Z"
+  },
+  "engine": {
+    "candidates": [
+      {
+        "edge_id": "e1",
+        "evidence": [
+          {
+            "explanation": "Test fixture match",
+            "family": "landmark",
+            "fuzzy": false,
+            "support": 1.0,
+            "weight": 3
+          },
+          {
+            "explanation": "Test fixture road comparison",
+            "family": "road_region",
+            "fuzzy": false,
+            "support": 1.0,
+            "weight": 3
+          }
+        ],
+        "score": 6.0
+      },
+      {
+        "edge_id": "e2",
+        "evidence": [
+          {
+            "explanation": "Test fixture match",
+            "family": "landmark",
+            "fuzzy": false,
+            "support": 1.0,
+            "weight": 3
+          },
+          {
+            "explanation": "Test fixture road comparison",
+            "family": "road_region",
+            "fuzzy": false,
+            "support": -1.0,
+            "weight": 3
+          }
+        ],
+        "score": 0.0
+      }
+    ],
+    "question": null,
+    "state": "PROVISIONAL",
+    "warnings": []
+  },
+  "observations": {
+    "caller": {
+      "at_scene": "unknown",
+      "observed_at": null,
+      "position": null,
+      "radius_m": null
+    },
+    "case_id": "contract-example",
+    "dataset_version": "contract-smoke-v1",
+    "direction": null,
+    "landmark": "Demo gate",
+    "region": "demo",
+    "relation": null,
+    "road_ref": "Demo Main",
+    "scenario_clock": "2026-12-19T08:00:00Z",
+    "synthetic": true
+  },
+  "recorded_at": "2026-12-19T08:00:00Z",
+  "revision": 3,
+  "run_id": "example-run",
+  "schema_version": "1.0",
+  "state": "OPERATOR_CONFIRMED"
+}
