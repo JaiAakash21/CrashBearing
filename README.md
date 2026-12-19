@@ -18,6 +18,8 @@ python -m unittest discover -s backend/tests -v
 python -m contracts.export
 ```
 
+After Member 2 supplies the resolver and synthetic dataset, run `python -m scripts.integration_smoke` from the repository root. It uses a temporary audit database and exercises all seven routes with the real engine. A failed or blocked run must not be reported as a working resolver demo.
+
 To start with the tiny contract fixture (not Member 2's evaluation data):
 
 ```sh

@@ -42,3 +42,9 @@ Dataset and scenario files must be versioned and conform to schemas.json. Node I
 ## State ownership
 Engine: INSUFFICIENT, AMBIGUOUS, CONFLICT, PROVISIONAL. Human workflow: OPERATOR_CONFIRMED or OPERATOR_OVERRIDE only after explicit request. Human state lives at Assessment.state; the prior engine state remains at Assessment.engine.state. Every successful event appends a full immutable snapshot at next revision. SQLite compare-and-append uses a transaction; concurrent stale requests are rejected.
 The storage is local and restart-persistent but not tamper-proof, authenticated or durable against host loss.
+
+## Member 1 integration gate
+
+From the repository root, install `backend/requirements.txt`, run `python -m unittest discover -s backend/tests -v`, then `python -m contracts.export` and confirm `git diff --exit-code -- contracts`. After the Member 2 files are present, run `python -m scripts.integration_smoke`. This calls the actual resolver through all seven routes, requires a scenario with a generated clarification question, and checks the final audit snapshot. It uses a temporary SQLite database and does not benchmark accuracy. If no question is produced, use a suitable synthetic scenario supplied by Member 2; do not substitute the contract response examples for resolver output.
+
+Member 3 must still build and smoke test the operator UI. Member 4 must independently evaluate held-out cases and verify any benchmark claim. Neither result can be inferred from Member 1's API suite.

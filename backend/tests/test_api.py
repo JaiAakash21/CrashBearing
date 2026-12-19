@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import create_app, ROOT
 from backend.app.models import Candidate, EngineResult, Evidence, Question, QuestionOption
+from scripts.integration_smoke import run as run_integration_smoke
 
 EXAMPLES = ROOT / "contracts/examples"
 OBS = json.loads((EXAMPLES / "scenarios.json").read_text())[0]["observations"]
@@ -55,6 +56,9 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/health").status_code,200)
         self.assertEqual(self.client.get("/dataset").json()["version"],"contract-smoke-v1")
         self.assertEqual(self.client.get("/scenarios").json()[0]["observations"],OBS)
+
+    def test_integration_smoke_harness_with_contract_fixture(self):
+        run_integration_smoke(data_dir=EXAMPLES, resolver=fake_engine)
 
     def test_utf8_dataset_aliases_load_without_locale_dependency(self):
         data_dir = Path(self.temp.name) / "unicode-data"
