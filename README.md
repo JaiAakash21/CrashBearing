@@ -47,6 +47,12 @@ See [integration contract](docs/INTEGRATION.md) for API semantics, error handlin
 
 The backend contract/API suite uses an injected test double only. The API rejects resolver output that assigns positive evidence to absent clues. No claim of resolution precision, validated location accuracy, end-to-end UI, final benchmark, or field performance.
 Dataset and scenario JSON are read as UTF-8, including any Tamil aliases supplied by Member 2.
-CI workflow is prepared but has not run remotely. Backend uses local SQLite for audit; set `CRASHBEARING_AUDIT_DB` to choose its path (default `.local/audit.sqlite3`).
+GitHub Actions runs the backend suite and contract regeneration check on Python 3.12. The pinned dependency revision `4c4ad3f` passed [workflow run 5](https://github.com/JaiAakash21/CrashBearing/actions/runs/50472716985). Backend uses local SQLite for audit; set `CRASHBEARING_AUDIT_DB` to choose its path (default `.local/audit.sqlite3`).
 `backend/requirements.txt` lists direct dependencies; `backend/requirements.lock.txt` pins the complete backend environment used by CI and local checks.
 Do not include local DBs, real data, keys, virtualenvs or caches in submission ZIP.
+
+## Remaining team handoffs
+
+- **Member 2:** `data/synthetic/dataset.json`, `scenarios.json`, and `backend/app/resolver/__init__.py` with `assess(...)` must follow [the integration contract](docs/INTEGRATION.md). Until then, the real integration smoke command stops at `/health` with HTTP 503. The included contract fixture and injected test double do not establish resolver performance.
+- **Member 3:** provide the typed operator UI and smoke test it against the real API. There is no frontend in this checkpoint.
+- **Member 4:** provide independent held-out evaluation and measured results. There are no benchmark or field results in this repository.
