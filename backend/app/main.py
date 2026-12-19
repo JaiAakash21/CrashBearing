@@ -26,8 +26,8 @@ NOTICE = "Simulation only — not for live dispatch. Continue approved emergency
 WEIGHTS = {"road_region":3, "landmark":3, "relation":2, "direction":2, "gps":1}
 
 def load_inputs(data_dir: Path):
-    dataset = Dataset.model_validate_json((data_dir / "dataset.json").read_text())
-    raw = json.loads((data_dir / "scenarios.json").read_text())
+    dataset = Dataset.model_validate_json((data_dir / "dataset.json").read_text(encoding="utf-8"))
+    raw = json.loads((data_dir / "scenarios.json").read_text(encoding="utf-8"))
     if not isinstance(raw, list):
         raise ValueError("scenarios must be a list")
     scenarios = [Scenario.model_validate(x) for x in raw]

@@ -56,6 +56,17 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/dataset").json()["version"],"contract-smoke-v1")
         self.assertEqual(self.client.get("/scenarios").json()[0]["observations"],OBS)
 
+    def test_utf8_dataset_aliases_load_without_locale_dependency(self):
+        data_dir = Path(self.temp.name) / "unicode-data"
+        data_dir.mkdir()
+        dataset = json.loads((EXAMPLES / "dataset.json").read_text(encoding="utf-8"))
+        dataset["landmarks"][0]["aliases"].append("கதவு")
+        (data_dir / "dataset.json").write_text(json.dumps(dataset, ensure_ascii=False), encoding="utf-8")
+        (data_dir / "scenarios.json").write_bytes((EXAMPLES / "scenarios.json").read_bytes())
+        c = TestClient(create_app(data_dir=data_dir, db_path=self.db, resolver=fake_engine))
+        self.assertEqual(c.get("/dataset").json()["landmarks"][0]["aliases"][-1], "கதவு")
+        c.close()
+
     def test_lifecycle_and_audit(self):
         a=self.resolve()
         self.assertEqual(a["state"],"AMBIGUOUS")

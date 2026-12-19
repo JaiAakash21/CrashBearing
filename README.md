@@ -44,5 +44,6 @@ See [integration contract](docs/INTEGRATION.md) for API semantics, error handlin
 ## Verification status
 
 The backend contract/API suite uses an injected test double only. The API rejects resolver output that assigns positive evidence to absent clues. No claim of resolution precision, validated location accuracy, end-to-end UI, final benchmark, or field performance.
+Dataset and scenario JSON are read as UTF-8, including any Tamil aliases supplied by Member 2.
 CI workflow is prepared but has not run remotely. Backend uses local SQLite for audit; set `CRASHBEARING_AUDIT_DB` to choose its path (default `.local/audit.sqlite3`).
 Do not include local DBs, real data, keys, virtualenvs or caches in submission ZIP.

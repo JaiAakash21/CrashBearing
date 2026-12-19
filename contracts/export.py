@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent
 EXAMPLES = ROOT / "examples"
 
 def write(path, data):
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
 
 def main():
     names = ["Dataset","Scenario","Observations","ResolveRequest","ClarifyRequest",
@@ -23,7 +23,7 @@ def main():
         app = create_app(data_dir=EXAMPLES, db_path=Path(d)/"example.sqlite3", resolver=fake_engine, clock=clock)
         write(ROOT/"openapi.json",app.openapi())
         with TestClient(app) as client:
-            observations = json.loads((EXAMPLES/"scenarios.json").read_text())[0]["observations"]
+            observations = json.loads((EXAMPLES/"scenarios.json").read_text(encoding="utf-8"))[0]["observations"]
             req = {"observations":observations}
             initial = client.post("/resolve",json=req)
             initial.raise_for_status()
