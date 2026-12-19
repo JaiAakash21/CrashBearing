@@ -13,7 +13,7 @@ Python 3.12. In the repository root:
 python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install -r backend/requirements.txt
+python -m pip install -r backend/requirements.lock.txt
 python -m unittest discover -s backend/tests -v
 python -m contracts.export
 ```
@@ -48,4 +48,5 @@ See [integration contract](docs/INTEGRATION.md) for API semantics, error handlin
 The backend contract/API suite uses an injected test double only. The API rejects resolver output that assigns positive evidence to absent clues. No claim of resolution precision, validated location accuracy, end-to-end UI, final benchmark, or field performance.
 Dataset and scenario JSON are read as UTF-8, including any Tamil aliases supplied by Member 2.
 CI workflow is prepared but has not run remotely. Backend uses local SQLite for audit; set `CRASHBEARING_AUDIT_DB` to choose its path (default `.local/audit.sqlite3`).
+`backend/requirements.txt` lists direct dependencies; `backend/requirements.lock.txt` pins the complete backend environment used by CI and local checks.
 Do not include local DBs, real data, keys, virtualenvs or caches in submission ZIP.
