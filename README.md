@@ -43,6 +43,6 @@ See [integration contract](docs/INTEGRATION.md) for API semantics, error handlin
 
 ## Verification status
 
-15 automated contract/API tests; injected test double only. No claim of resolution precision, validated location accuracy, end-to-end UI, final benchmark, or field performance.
+The backend contract/API suite uses an injected test double only. The API rejects resolver output that assigns positive evidence to absent clues. No claim of resolution precision, validated location accuracy, end-to-end UI, final benchmark, or field performance.
 CI workflow is prepared but has not run remotely. Backend uses local SQLite for audit; set `CRASHBEARING_AUDIT_DB` to choose its path (default `.local/audit.sqlite3`).
 Do not include local DBs, real data, keys, virtualenvs or caches in submission ZIP.

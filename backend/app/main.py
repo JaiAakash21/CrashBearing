@@ -59,6 +59,13 @@ def check_engine(dataset: Dataset, obs: Observations, result: EngineResult,
         c.at_scene == "yes" and c.position is not None and c.radius_m is not None
         and c.observed_at is not None and 0 <= (obs.scenario_clock - c.observed_at).total_seconds() <= 120
     )
+    supplied = {
+        "road_region": obs.region is not None or obs.road_ref is not None,
+        "landmark": obs.landmark is not None,
+        "relation": obs.relation is not None,
+        "direction": obs.direction is not None and obs.direction != "unknown",
+        "gps": gps_eligible,
+    }
     for candidate in result.candidates:
         families = [ev.family for ev in candidate.evidence]
         if len(families) != len(set(families)):
@@ -66,6 +73,8 @@ def check_engine(dataset: Dataset, obs: Observations, result: EngineResult,
         for ev in candidate.evidence:
             if ev.weight != WEIGHTS[ev.family]:
                 raise ValueError("incorrect evidence weight")
+            if ev.support > 0 and not supplied[ev.family]:
+                raise ValueError("positive evidence has no supplied clue")
             if ev.family == "gps" and not gps_eligible and ev.support != 0:
                 raise ValueError("ineligible GPS cannot contribute")
         if abs(candidate.score - sum(ev.weight * ev.support for ev in candidate.evidence)) > 1e-6:

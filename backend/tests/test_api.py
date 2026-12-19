@@ -178,5 +178,22 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(c.post("/resolve",json={"observations":{**OBS,"caller":caller}}).status_code,503)
         c.close()
 
+    def test_positive_evidence_requires_a_supplied_clue(self):
+        for family, observations in (
+            ("landmark", {**OBS, "landmark": None}),
+            ("relation", OBS),
+            ("direction", OBS),
+        ):
+            with self.subTest(family=family):
+                def unsupported(dataset, obs, asked):
+                    weight = {"landmark": 3, "relation": 2, "direction": 2}[family]
+                    evidence = Evidence(family=family, weight=weight, support=1,
+                                        explanation="Unsupported test contribution")
+                    return EngineResult(state="AMBIGUOUS", candidates=[
+                        Candidate(edge_id="e1", score=weight, evidence=[evidence])])
+                c = TestClient(create_app(data_dir=EXAMPLES, db_path=self.db, resolver=unsupported))
+                self.assertEqual(c.post("/resolve", json={"observations": observations}).status_code, 503)
+                c.close()
+
 if __name__ == "__main__":
     unittest.main()
