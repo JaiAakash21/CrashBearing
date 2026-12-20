@@ -4,23 +4,51 @@ export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
   details: string[];
-  constructor(status: number, message: string, details: string[] = []) {
+  constructor(status: number, message: string, details: string[] = [], code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
     this.details = details;
   }
-  /** The OpenAPI file documents only 200/422, so a stale revision is recognised by 409 + wording. */
   get isStale(): boolean {
-    return this.status === 409 && /stale|revision|out of date|conflict/i.test(this.message);
+    return this.status === 409 && (
+      this.code === "stale_revision" ||
+      this.code === "decision_already_recorded" ||
+      this.code === "decision_already_recorded_use_new_evidence" ||
+      this.code === "question_not_current" ||
+      /stale|revision|out of date|conflict/i.test(this.message)
+    );
   }
 }
+
+const ERROR_MESSAGES: Record<string, string> = {
+  stale_revision: "This run was updated elsewhere. Review the audit record before trying again.",
+  no_new_evidence: "No new evidence was added because the inputs are unchanged. Edit at least one field first.",
+  decision_already_recorded: "A decision has already been recorded for this revision.",
+  decision_already_recorded_use_new_evidence: "This run already has a decision. Add new evidence to reopen review.",
+  question_not_current: "This clarification question is no longer current. Review the latest assessment.",
+  dataset_version_mismatch: "These inputs target a different dataset version than the active backend.",
+  case_id_mismatch: "Case ID does not match the active run.",
+  unknown_region: "The selected region is not in the loaded dataset.",
+  caller_timestamp_after_scenario_clock: "Caller GPS timestamp cannot be later than the scenario clock.",
+  edge_not_a_candidate: "Confirm requires one of the current candidate segments.",
+  unknown_edge: "The selected segment does not exist in the loaded dataset.",
+  dataset_unavailable: "The road dataset is unavailable. Check the backend service.",
+  resolver_unavailable_or_invalid: "The resolver could not produce a valid assessment.",
+  audit_unavailable: "The audit store is currently unavailable.",
+  run_not_found: "The requested run record could not be found.",
+  invalid_answer_option: "The selected clarification answer is not valid for this question.",
+};
 
 /** FastAPI errors: {detail: string} or {detail: [{loc, msg, type}]}; also tolerates {detail:{message}}. */
 function parseErrorBody(status: number, body: unknown): ApiError {
   const fallback = `Request failed with status ${status}.`;
   const detail = body && typeof body === "object" ? (body as Record<string, unknown>).detail : undefined;
-  if (typeof detail === "string") return new ApiError(status, detail);
+  if (typeof detail === "string") {
+    return new ApiError(status, ERROR_MESSAGES[detail] ?? detail, [], detail);
+  }
   if (Array.isArray(detail)) {
     const lines = detail.map((d) => {
       const o = (d ?? {}) as { loc?: unknown[]; msg?: string };
@@ -67,7 +95,7 @@ export const api = {
     request<Assessment>("/resolve", { method: "POST", body: JSON.stringify({ observations, ...(run ?? {}) }) }),
   clarify: (run_id: string, revision: number, question_id: string, answer: string) =>
     request<Assessment>("/clarify", { method: "POST", body: JSON.stringify({ run_id, revision, question_id, answer }) }),
-  confirm: (run_id: string, revision: number, mode: "confirm" | "override", edge_id: string, reason: string) =>
+  confirm: (run_id: string, revision: number, mode: "confirm" | "override", edge_id: string | null, reason: string) =>
     request<Assessment>("/confirm", { method: "POST", body: JSON.stringify({ run_id, revision, mode, edge_id, reason }) }),
   audit: (run_id: string) => request<AuditHistory>(`/audit/${encodeURIComponent(run_id)}`),
 };

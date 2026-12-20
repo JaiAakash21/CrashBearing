@@ -12,10 +12,11 @@ interface Props {
   busy: boolean;
   selectedEdgeId: string | null;
   audit: AuditHistory | null;
+  reopened?: boolean;
   onSelect: (edgeId: string) => void;
   onClarify: (answer: string) => void;
   onConfirm: (edgeId: string, reason: string) => void;
-  onOverride: (edgeId: string, reason: string) => void;
+  onOverride: (edgeId: string | null, reason: string) => void;
   onLoadAudit: () => void;
   onExportAudit: () => void;
 }
@@ -26,7 +27,7 @@ function supportText(s: number): string {
   return "\u2013 no evidence";
 }
 
-function CandidateCard({ c, dataset, selected, decided, onSelect }: { c: CandidateView; dataset: Dataset; selected: boolean; decided: boolean; onSelect: () => void }) {
+function CandidateCard({ c, dataset, selected, decided, defaultOpen, onSelect }: { c: CandidateView; dataset: Dataset; selected: boolean; decided: boolean; defaultOpen: boolean; onSelect: () => void }) {
   const edges = edgeMap(dataset.edges);
   const e = edges.get(c.edge_id);
   return (
@@ -43,7 +44,7 @@ function CandidateCard({ c, dataset, selected, decided, onSelect }: { c: Candida
         </div>
       </div>
       {c.tied_with.length > 0 && <p className="tag tag-caution">Tied with {c.tied_with.map((id) => edgeLabel(edges.get(id), id)).join(", ")}</p>}
-      <details>
+      <details open={defaultOpen}>
         <summary>Evidence ({c.evidence.length}){c.conflicts.length ? `, ${c.conflicts.length} conflict${c.conflicts.length > 1 ? "s" : ""}` : ""}</summary>
         <table className="evidence">
           <caption className="sr-only">Evidence for {edgeLabel(e, c.edge_id)}</caption>
@@ -104,6 +105,28 @@ export default function EvidencePane(p: Props) {
   const question = run.engine.question ?? null;
   const warnings = run.engine.warnings ?? [];
   const specials = ["unknown", "none", "skip"].filter((s) => !question?.options.some((o) => o.id === s));
+  const auditSection = (
+    <div className="audit">
+      <h3>Audit</h3>
+      <div className="btn-row">
+        <button type="button" className="btn" disabled={p.busy} onClick={p.onLoadAudit}>View audit record</button>
+        <button type="button" className="btn" disabled={p.busy} onClick={p.onExportAudit}>Export audit JSON</button>
+      </div>
+      {p.audit && p.audit.run_id === run.run_id && (
+        <>
+          <ol className="audit-list" aria-label="Audit events">
+            {p.audit.events.map((ev, i) => (
+              <li key={i}>
+                <strong>{ev.action}</strong>, revision {ev.assessment.revision}: {STATE_VIEW[ev.assessment.state]?.label ?? ev.assessment.state}
+                <span className="muted"> {new Date(ev.assessment.recorded_at).toLocaleTimeString()}</span>
+              </li>
+            ))}
+          </ol>
+          <pre className="audit-pre" tabIndex={0} aria-label="Audit record JSON">{JSON.stringify(p.audit, null, 2)}</pre>
+        </>
+      )}
+    </div>
+  );
 
   return (
     <section className="pane" aria-labelledby="ev-h">
@@ -114,9 +137,16 @@ export default function EvidencePane(p: Props) {
         <div>
           <strong>{sv.label}</strong>
           <p>{sv.meaning}</p>
-          <p className="muted">Run {run.run_id}, revision {run.revision}. Dataset {run.observations.dataset_version}.</p>
+          <p className="muted" title={`Run ID: ${run.run_id}`}>Run {run.run_id.slice(0, 8)}, revision {run.revision}. Dataset {run.observations.dataset_version}.</p>
         </div>
       </div>
+
+      {p.reopened && !decided && (
+        <div className="notice notice-caution" role="status">
+          <strong>Review reopened</strong>
+          <p>New evidence was recorded at revision {run.revision}. Previous operator decisions remain in the audit history.</p>
+        </div>
+      )}
 
       {warnings.length > 0 && (
         <div className="notice notice-caution"><strong>Warnings</strong><ul>{warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>
@@ -131,13 +161,17 @@ export default function EvidencePane(p: Props) {
         </div>
       )}
 
+      {decided && auditSection}
+
       {question && !decided && (
         <div className="question">
           <h3>Ask the caller</h3>
           <p className="q-text">{question.prompt}</p>
           <div className="opts" role="group" aria-label="Answer options">
             {question.options.map((o) => (
-              <button key={o.id} type="button" className="btn" disabled={p.busy} onClick={() => p.onClarify(o.id)}>{o.label}</button>
+              <button key={o.id} type="button" className="btn" disabled={p.busy} onClick={() => p.onClarify(o.id)}>
+                {o.label.charAt(0).toUpperCase() + o.label.slice(1)}
+              </button>
             ))}
           </div>
           <div className="opts opts-quiet" role="group" aria-label="Other answers">
@@ -157,8 +191,8 @@ export default function EvidencePane(p: Props) {
         <div className="empty"><p>No road segment matches the evidence. Nothing is suggested.</p></div>
       ) : (
         <ol className="cands">
-          {candidates.map((c) => (
-            <CandidateCard key={c.edge_id} c={c} dataset={dataset} decided={decided} selected={c.edge_id === p.selectedEdgeId} onSelect={() => p.onSelect(c.edge_id)} />
+          {candidates.map((c, idx) => (
+            <CandidateCard key={c.edge_id} c={c} dataset={dataset} decided={decided} defaultOpen={idx < 2 || c.rank === 1} selected={c.edge_id === p.selectedEdgeId} onSelect={() => p.onSelect(c.edge_id)} />
           ))}
         </ol>
       )}
@@ -186,36 +220,18 @@ export default function EvidencePane(p: Props) {
               <span>Segment</span>
               <select value={overrideEdge} onChange={(e) => setOverrideEdge(e.target.value)}>
                 <option value="">Choose a segment</option>
+                <option value="__none__">Unresolved / manual (no segment)</option>
                 {dataset.edges.map((e) => <option key={e.id} value={e.id}>{e.id}: {edgeLabel(e, e.id)}</option>)}
               </select>
             </label>
-            <button type="button" className="btn" disabled={p.busy || !overrideEdge || !reasonOk} onClick={() => p.onOverride(overrideEdge, reason.trim())}>
+            <button type="button" className="btn" disabled={p.busy || !overrideEdge || !reasonOk} onClick={() => p.onOverride(overrideEdge === "__none__" ? null : overrideEdge, reason.trim())}>
               Record override
             </button>
           </details>
         </div>
       )}
 
-      <div className="audit">
-        <h3>Audit</h3>
-        <div className="btn-row">
-          <button type="button" className="btn" disabled={p.busy} onClick={p.onLoadAudit}>View audit record</button>
-          <button type="button" className="btn" disabled={p.busy} onClick={p.onExportAudit}>Export audit JSON</button>
-        </div>
-        {p.audit && p.audit.run_id === run.run_id && (
-          <>
-            <ol className="audit-list" aria-label="Audit events">
-              {p.audit.events.map((ev, i) => (
-                <li key={i}>
-                  <strong>{ev.action}</strong>, revision {ev.assessment.revision}: {STATE_VIEW[ev.assessment.state]?.label ?? ev.assessment.state}
-                  <span className="muted"> {new Date(ev.assessment.recorded_at).toLocaleTimeString()}</span>
-                </li>
-              ))}
-            </ol>
-            <pre className="audit-pre" tabIndex={0} aria-label="Audit record JSON">{JSON.stringify(p.audit, null, 2)}</pre>
-          </>
-        )}
-      </div>
+      {!decided && auditSection}
     </section>
   );
 }

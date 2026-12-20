@@ -79,7 +79,7 @@ export default function CasePane(p: Props) {
           </label>
           <label className="field">
             <span>Road reference</span>
-            <input value={form.road_ref} maxLength={MAX_TEXT} onChange={(e) => p.onChange({ road_ref: e.target.value })} placeholder="Not stated, e.g. NH-77" />
+            <input value={form.road_ref} maxLength={MAX_TEXT} onChange={(e) => p.onChange({ road_ref: e.target.value })} placeholder="Not stated, e.g. HA-101" />
           </label>
           <label className="field">
             <span>Landmark</span>
@@ -167,7 +167,7 @@ export default function CasePane(p: Props) {
             </button>
           )}
         </div>
-        {p.dirty && p.loadedId && <p className="hint">Inputs differ from {p.loadedId}. They will be submitted as a manual case.</p>}
+        {p.dirty && p.loadedId && <p className="hint">Inputs differ from the loaded scenario. Use &ldquo;Add as new evidence&rdquo; to update this run, or resolve as a new run.</p>}
       </form>
     </section>
   );

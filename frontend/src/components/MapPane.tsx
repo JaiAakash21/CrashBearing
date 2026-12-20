@@ -94,7 +94,9 @@ export default function MapPane(props: Props) {
 
     const xs = edges.flatMap((e) => e.geometry.map((p) => p.x));
     const ys = edges.flatMap((e) => e.geometry.map((p) => p.y));
-    const pad = 350;
+    const spanX = Math.max(...xs) - Math.min(...xs);
+    const spanY = Math.max(...ys) - Math.min(...ys);
+    const pad = Math.max(80, Math.min(350, Math.round(Math.max(spanX, spanY) * 0.28)));
     const bounds = L.latLngBounds(
       ll(Math.min(...xs) - pad, Math.min(...ys) - pad),
       ll(Math.max(...xs) + pad, Math.max(...ys) + pad),
@@ -169,14 +171,19 @@ export default function MapPane(props: Props) {
         L.DomEvent.stopPropagation(ev);
         onSelectCandidate(c.edge_id);
       });
-      const [mx, my] = midpoint(e.geometry);
+      const a = e.geometry[0];
+      const b = e.geometry[e.geometry.length - 1];
+      const bx = e.connector ? a.x : Math.min(a.x, b.x) + Math.abs(b.x - a.x) * 0.15;
+      const by = e.connector ? (a.y + b.y) / 2 : a.y;
       const side = e.direction === "westbound" || e.direction === "southbound" ? -1 : 1;
-      L.marker(ll(mx, my), {
+      const offY = e.connector ? 0 : side * -32;
+      const offX = e.connector ? -28 : 0;
+      L.marker(ll(bx, by), {
         icon: L.divIcon({
           className: "rank-badge-wrap",
           html: `<span class="rank-badge ${leading ? "lead" : "alt"}">${c.rank}</span>`,
           iconSize: [26, 26],
-          iconAnchor: [13, 13 + side * 46],
+          iconAnchor: [13 + offX, 13 + offY],
         }),
         keyboard: false,
       })

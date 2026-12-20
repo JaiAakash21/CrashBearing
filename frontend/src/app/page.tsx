@@ -4,10 +4,10 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CasePane from "@/components/CasePane";
 import EvidencePane from "@/components/EvidencePane";
-import { API_BASE, ApiError, api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { toCandidateViews } from "@/lib/adapt";
 import { EMPTY_FORM, buildObservations, formFromScenario, sameForm, type FormState } from "@/lib/form";
-import type { Assessment, AuditHistory, Dataset, Health, Observations, Point, Scenario } from "@/lib/types";
+import type { Assessment, AuditHistory, Dataset, Observations, Point, Scenario } from "@/lib/types";
 
 const MapPane = dynamic(() => import("@/components/MapPane"), {
   ssr: false,
@@ -30,7 +30,6 @@ function toProblem(err: unknown, title: string): Problem {
 export default function Page() {
   const [boot, setBoot] = useState<"loading" | "ready" | "failed">("loading");
   const [bootError, setBootError] = useState<Problem | null>(null);
-  const [health, setHealth] = useState<Health | null>(null);
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
 
@@ -39,6 +38,7 @@ export default function Page() {
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [placing, setPlacing] = useState(false);
 
+  const [reopened, setReopened] = useState(false);
   const [run, setRun] = useState<Assessment | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [audit, setAudit] = useState<AuditHistory | null>(null);
@@ -51,9 +51,8 @@ export default function Page() {
     setBootError(null);
     try {
       const h = await api.health();
-      setHealth(h);
-      if ((h.status !== undefined && h.status !== "ok") || h.dataset_loaded === false) {
-        throw new ApiError(503, "The backend is running but its dataset failed to load. Check the backend logs.");
+      if ((h.status !== undefined && h.status !== "ready" && h.status !== "ok") || h.dataset_loaded === false || h.resolver_integrated === false) {
+        throw new ApiError(503, "The backend is running but its dataset or resolver is not ready. Check the backend service.");
       }
       const [d, s] = await Promise.all([api.dataset(), api.scenarios()]);
       setDataset(d);
@@ -92,6 +91,7 @@ export default function Page() {
     guarded(async () => {
       const r = await api.resolve(obs);
       setRun(r);
+      setReopened(false);
       setSelectedId(null);
       setAudit(null);
     }, "Could not resolve this case"), [guarded]);
@@ -102,6 +102,7 @@ export default function Page() {
     setLoadedId(id);
     setForm(formFromScenario(s));
     setRun(null);
+    setReopened(false);
     setSelectedId(null);
     setAudit(null);
     setProblem(null);
@@ -126,6 +127,7 @@ export default function Page() {
   const onUpdateRun = () => {
     if (!dataset || !run) return;
     const { run_id, revision } = run;
+    const wasDecided = !!run.decision;
     const res = buildObservations(form, run.observations.case_id, run.observations.scenario_clock, dataset.version);
     if (!res.ok) {
       setFormErrors(res.errors);
@@ -134,6 +136,7 @@ export default function Page() {
     setFormErrors([]);
     void guarded(async () => {
       setRun(await api.resolve(res.observations, { run_id, revision }));
+      setReopened(wasDecided);
       setSelectedId(null);
       setAudit(null);
     }, "Could not add the new evidence");
@@ -142,6 +145,7 @@ export default function Page() {
   const onReplay = () => {
     if (!loaded) return;
     setRun(null);
+    setReopened(false);
     setAudit(null);
     setSelectedId(null);
     void startRun(loaded.observations);
@@ -153,6 +157,7 @@ export default function Page() {
     const qid = run.engine.question.id;
     void guarded(async () => {
       setRun(await api.clarify(run_id, revision, qid, answer));
+      setReopened(false);
       setSelectedId(null);
       setAudit(null);
     }, "Could not record the answer");
@@ -163,15 +168,17 @@ export default function Page() {
     const { run_id, revision } = run;
     void guarded(async () => {
       setRun(await api.confirm(run_id, revision, "confirm", edgeId, reason));
+      setReopened(false);
       setAudit(null);
     }, "Could not record the confirmation");
   };
 
-  const onOverride = (edgeId: string, reason: string) => {
+  const onOverride = (edgeId: string | null, reason: string) => {
     if (!run) return;
     const { run_id, revision } = run;
     void guarded(async () => {
       setRun(await api.confirm(run_id, revision, "override", edgeId, reason));
+      setReopened(false);
       setAudit(null);
     }, "Could not record the override");
   };
@@ -221,12 +228,9 @@ export default function Page() {
       <header className="app-head">
         <h1>CrashBearing</h1>
         <p>Help responders find the crash, not just the caller.</p>
-        {health?.engine === "dev-mock" && (
-          <p className="mock-flag" role="status">Development mock backend: results are scripted, not produced by the resolver.</p>
-        )}
       </header>
 
-      {boot === "loading" && <main className="center-msg"><p>Connecting to {API_BASE}…</p></main>}
+      {boot === "loading" && <main className="center-msg"><p>Loading CrashBearing operator console…</p></main>}
 
       {boot === "failed" && bootError && (
         <main className="center-msg">
@@ -284,7 +288,9 @@ export default function Page() {
               </div>
             )}
             <EvidencePane
+              key={run?.run_id ?? "empty"}
               run={run} candidates={candidateViews} dataset={dataset} busy={busy} selectedEdgeId={selectedId} audit={audit}
+              reopened={reopened}
               onSelect={setSelectedId} onClarify={onClarify} onConfirm={onConfirm} onOverride={onOverride}
               onLoadAudit={onLoadAudit} onExportAudit={onExportAudit}
             />

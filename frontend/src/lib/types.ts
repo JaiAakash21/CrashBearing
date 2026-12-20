@@ -166,6 +166,8 @@ export interface Health {
   status?: string;
   dataset_loaded?: boolean;
   dataset_version?: string | null;
-  engine?: string;
+  resolver_integrated?: boolean;
+  schema_version?: string;
+  notice?: string;
   [key: string]: unknown;
 }
