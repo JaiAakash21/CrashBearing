@@ -2,14 +2,13 @@
   "name": "crashbearing-operator-console",
   "version": "0.1.0",
   "private": true,
-  "description": "CrashBearing operator console (Member 3). Simulation only - not for live dispatch.",
+  "description": "CrashBearing operator console. Simulation only - not for live dispatch.",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "mock": "node dev-mock/server.mjs",
     "check": "npm run typecheck && npm run lint && npm run build"
   },
   "dependencies": {
