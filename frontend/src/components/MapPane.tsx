@@ -6,6 +6,7 @@ import "leaflet/dist/leaflet.css";
 import type { CandidateView } from "@/lib/adapt";
 import type { Dataset, Edge, Point, RunState } from "@/lib/types";
 import { edgeLabel } from "@/lib/format";
+import { IconCrosshair, IconPin, IconReset } from "./Icons";
 
 interface Props {
   dataset: Dataset;
@@ -14,9 +15,11 @@ interface Props {
   callerPosition: Point | null;
   callerRadius: number | null;
   candidates: CandidateView[];
+  previousCandidates: CandidateView[] | null;
   selectedEdgeId: string | null;
   confirmedEdgeId: string | null;
   runState: RunState | null;
+  previousRunState: RunState | null;
   revision: number | null;
   placing: boolean;
   onRegionFilterChange: (region: string) => void;
@@ -26,20 +29,24 @@ interface Props {
 }
 
 const COLORS = {
-  roadCasing: "#cbd5e1",
-  roadSurface: "#5c6f7f",
-  roadUnknown: "#7b8c99",
+  roadCasing: "#c9d4de",
+  roadSurface: "#586d7e",
+  roadUnknown: "#7b8f9f",
   laneMark: "#f8fafc",
-  median: "#d9e2ec",
-  lead: "#0b726c",
-  leadCasing: "#064e4a",
-  alt: "#d97706",
-  altCasing: "#92400e",
-  done: "#166534",
-  doneCasing: "#0f4724",
+  median: "#d5dfe8",
+  provisional: "#0b726c",
+  provisionalCasing: "#064c48",
+  tied: "#d97706",
+  tiedCasing: "#92400e",
+  competing: "#d97706",
+  competingCasing: "#92400e",
+  rejected: "#b94a48",
+  rejectedCasing: "#7f2d2b",
+  confirmed: "#166534",
+  confirmedCasing: "#0e4322",
   caller: "#1d4ed8",
   selectedHalo: "#0f1f2b",
-  grid: "#dbe3ea",
+  grid: "#dae3ea",
 };
 
 const ll = (x: number, y: number): L.LatLngTuple => [y, x];
@@ -66,9 +73,8 @@ function boundsForEdges(edges: Edge[], extraPoints: Point[] = []): L.LatLngBound
   const maxY = Math.max(...ys);
   const spanX = Math.max(maxX - minX, 40);
   const spanY = Math.max(maxY - minY, 40);
-  // Tight adaptive padding so corridors fill the viewport cleanly without empty void.
-  const padX = Math.max(24, spanX * 0.14);
-  const padY = Math.max(26, Math.min(spanX * 0.22, Math.max(spanY * 1.15, 55)));
+  const padX = Math.max(30, spanX * 0.16);
+  const padY = Math.max(28, Math.min(spanX * 0.22, Math.max(spanY * 1.1, 56)));
   return L.latLngBounds(ll(minX - padX, minY - padY), ll(maxX + padX, maxY + padY));
 }
 
@@ -83,8 +89,9 @@ function pickNiceMetres(rawMetres: number): number {
 export default function MapPane(props: Props) {
   const {
     dataset, region, activeRegionFilter, callerPosition, callerRadius,
-    candidates, selectedEdgeId, confirmedEdgeId, runState, revision,
-    placing, onRegionFilterChange, onPlace, onTogglePlacing, onSelectCandidate,
+    candidates, previousCandidates, selectedEdgeId, confirmedEdgeId,
+    runState, previousRunState, revision, placing,
+    onRegionFilterChange, onPlace, onTogglePlacing, onSelectCandidate,
   } = props;
 
   const host = useRef<HTMLDivElement | null>(null);
@@ -93,11 +100,20 @@ export default function MapPane(props: Props) {
   const placingRef = useRef(placing);
   const onPlaceRef = useRef(onPlace);
   const lastFitKey = useRef<string>("");
-  const lastBoundsRef = useRef<L.LatLngBounds | null>(null);
   const prevRevRef = useRef<number | null>(null);
 
   const [scaleInfo, setScaleInfo] = useState<{ label: string; px: number }>({ label: "50 m", px: 60 });
   const [toast, setToast] = useState<string | null>(null);
+  const [compareMode, setCompareMode] = useState<"after" | "before">("after");
+
+  const canCompare = Boolean(previousCandidates && previousCandidates.length > 0 && revision !== null && revision >= 2);
+  const shownCandidates = canCompare && compareMode === "before" ? previousCandidates! : candidates;
+  const shownState = canCompare && compareMode === "before" ? previousRunState : runState;
+  const shownConfirmed = canCompare && compareMode === "before" ? null : confirmedEdgeId;
+
+  useEffect(() => {
+    setCompareMode("after");
+  }, [revision]);
 
   useEffect(() => {
     placingRef.current = placing;
@@ -105,7 +121,6 @@ export default function MapPane(props: Props) {
     if (host.current) host.current.style.cursor = placing ? "crosshair" : "";
   }, [placing, onPlace]);
 
-  // Brief non-blocking feedback when a clarification or update changes the revision.
   useEffect(() => {
     if (revision !== null && prevRevRef.current !== null && revision > prevRevRef.current) {
       const lead = candidates[0];
@@ -113,10 +128,10 @@ export default function MapPane(props: Props) {
       const msg = confirmedEdgeId
         ? `Confirmed · Rev ${revision}`
         : leadEdge
-          ? `Updated · Rev ${revision} · ${leadEdge.road_name} leads`
+          ? `Updated · Rev ${revision} · ${leadEdge.road_name}`
           : `Updated · Rev ${revision}`;
       setToast(msg);
-      const t = window.setTimeout(() => setToast(null), 4000);
+      const t = window.setTimeout(() => setToast(null), 4200);
       prevRevRef.current = revision;
       return () => window.clearTimeout(t);
     }
@@ -134,7 +149,6 @@ export default function MapPane(props: Props) {
     setScaleInfo({ label: target >= 1000 ? `${target / 1000} km` : `${target} m`, px });
   }, []);
 
-  // Create map once (CRS.Simple: flat metric plane, zero external tile requests).
   useEffect(() => {
     if (!host.current || mapRef.current) return;
     const m = L.map(host.current, {
@@ -154,8 +168,14 @@ export default function MapPane(props: Props) {
     m.on("zoomend moveend", () => updateScale(m));
     layerRef.current = L.layerGroup().addTo(m);
     mapRef.current = m;
-    const ro = new ResizeObserver(() => {
+    let lastW = host.current.clientWidth;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width ?? lastW;
       m.invalidateSize({ animate: false });
+      if (w > 100 && Math.abs(w - lastW) > 60) {
+        lastFitKey.current = "";
+      }
+      lastW = w;
       updateScale(m);
     });
     ro.observe(host.current);
@@ -181,7 +201,6 @@ export default function MapPane(props: Props) {
     if (!m) return;
     const edges = visibleEdges();
     const extra: Point[] = [];
-    // Include caller pin in bounds only if it's reasonably close to the corridor (avoid zooming out to 100,000 m off-map pins!).
     if (callerPosition) {
       const b0 = boundsForEdges(edges);
       if (b0) {
@@ -194,7 +213,6 @@ export default function MapPane(props: Props) {
     }
     const bounds = boundsForEdges(edges, extra);
     if (!bounds) return;
-    lastBoundsRef.current = bounds;
     const key = effectiveRegion ?? "all";
     if (force || lastFitKey.current !== key) {
       m.invalidateSize({ animate: false });
@@ -219,7 +237,6 @@ export default function MapPane(props: Props) {
     }
   }, [selectedEdgeId, confirmedEdgeId, candidates, dataset.edges, fitToView]);
 
-  // Render all map layers whenever state changes.
   useEffect(() => {
     const m = mapRef.current;
     const g = layerRef.current;
@@ -231,7 +248,7 @@ export default function MapPane(props: Props) {
     const byEdge = new Map(dataset.edges.map((e) => [e.id, e]));
     const fullBounds = boundsForEdges(edges);
 
-    // 1. Subtle metric reference grid (adaptive step for crisp readability)
+    // 1. Adaptive metric grid
     if (fullBounds) {
       const span = Math.max(fullBounds.getEast() - fullBounds.getWest(), fullBounds.getNorth() - fullBounds.getSouth());
       const step = span <= 500 ? 50 : span <= 1200 ? 100 : 250;
@@ -240,7 +257,7 @@ export default function MapPane(props: Props) {
       const gSouth = Math.floor((fullBounds.getSouth() - step) / step) * step;
       const gNorth = Math.ceil((fullBounds.getNorth() + step) / step) * step;
       for (let gx = gWest; gx <= gEast; gx += step) {
-        L.polyline([ll(gx, gSouth), ll(gx, gNorth)], { color: COLORS.grid, weight: 1, opacity: 0.7, interactive: false }).addTo(g);
+        L.polyline([ll(gx, gSouth), ll(gx, gNorth)], { color: COLORS.grid, weight: 1, opacity: 0.72, interactive: false }).addTo(g);
         if (gx % (step * 2) === 0 && gx >= fullBounds.getWest() && gx <= fullBounds.getEast()) {
           L.marker(ll(gx, fullBounds.getSouth()), {
             interactive: false,
@@ -249,11 +266,11 @@ export default function MapPane(props: Props) {
         }
       }
       for (let gy = gSouth; gy <= gNorth; gy += step) {
-        L.polyline([ll(gWest, gy), ll(gEast, gy)], { color: COLORS.grid, weight: 1, opacity: 0.7, interactive: false }).addTo(g);
+        L.polyline([ll(gWest, gy), ll(gEast, gy)], { color: COLORS.grid, weight: 1, opacity: 0.72, interactive: false }).addTo(g);
       }
     }
 
-    // 2. Subtle median divider strip between paired divided carriageways of the same road_ref
+    // 2. Median strip between paired divided carriageways of the same road_ref
     const byRef = new Map<string, Edge[]>();
     for (const e of edges) {
       if (e.connector) continue;
@@ -285,13 +302,13 @@ export default function MapPane(props: Props) {
       }
     });
 
-    // 3. Base carriageway geometry (realistic asphalt casing + surface + dashed lane markings)
-    const candByEdge = new Map(candidates.map((c) => [c.edge_id, c]));
-    const topScore = candidates.length ? Math.max(...candidates.map((c) => c.score)) : null;
+    // 3. Base carriageway geometry
+    const candByEdge = new Map(shownCandidates.map((c) => [c.edge_id, c]));
+    const topScore = shownCandidates.length ? Math.max(...shownCandidates.map((c) => c.score)) : null;
+    const topCount = topScore !== null ? shownCandidates.filter((c) => c.score === topScore).length : 0;
 
     for (const e of edges) {
       const pts = e.geometry.map((p) => ll(p.x, p.y));
-      // Outer shoulder/casing
       L.polyline(pts, {
         color: COLORS.roadCasing,
         weight: e.connector ? 10 : 16,
@@ -300,7 +317,6 @@ export default function MapPane(props: Props) {
         opacity: 0.95,
         interactive: false,
       }).addTo(g);
-      // Roadway surface (only if not drawn over as a candidate)
       if (!candByEdge.has(e.id)) {
         const surface = L.polyline(pts, {
           color: e.direction === "unknown" ? COLORS.roadUnknown : COLORS.roadSurface,
@@ -308,20 +324,25 @@ export default function MapPane(props: Props) {
           lineCap: "butt",
           dashArray: e.direction === "unknown" ? "5 5" : undefined,
         }).addTo(g);
-        surface.bindTooltip(`${edgeLabel(e, e.id)} (${e.road_ref})${e.access !== "allowed" ? ` · access ${e.access}` : ""}`, { sticky: true });
+        surface.bindTooltip(`${edgeLabel(e, e.id)} · ${e.road_ref}${e.access !== "allowed" ? ` · access ${e.access}` : ""}`, { sticky: true });
         if (!e.connector) {
           L.polyline(pts, { color: COLORS.laneMark, weight: 1.5, dashArray: "8 8", opacity: 0.65, interactive: false }).addTo(g);
         }
       }
     }
 
-    // 4. Candidate segments layered cleanly on top with distinct visual states
-    for (const c of candidates) {
+    // 4. Candidate segments with strictly honest visual hierarchy:
+    //    Confirmed (green) > Provisional unique lead (teal) > Tied (amber, NEVER uniquely green/teal!)
+    //    > Competing (dashed amber) > Rejected/negative score (muted crimson-slate).
+    for (const c of shownCandidates) {
       const e = byEdge.get(c.edge_id);
       if (!e || !visibleIds.has(e.id)) continue;
       const pts = e.geometry.map((p) => ll(p.x, p.y));
-      const isConfirmed = confirmedEdgeId === c.edge_id;
-      const isLeading = !isConfirmed && topScore !== null && c.score === topScore;
+      const isConfirmed = shownConfirmed === c.edge_id;
+      const isTop = topScore !== null && c.score === topScore;
+      const isTiedTop = isTop && topCount > 1;
+      const isUniqueProvisional = !isConfirmed && isTop && topCount === 1 && shownState === "PROVISIONAL";
+      const isRejected = !isConfirmed && c.score < 0;
       const isSelected = c.edge_id === selectedEdgeId;
 
       if (isSelected) {
@@ -334,13 +355,32 @@ export default function MapPane(props: Props) {
         }).addTo(g);
       }
 
-      const casingColor = isConfirmed ? COLORS.doneCasing : isLeading ? COLORS.leadCasing : COLORS.altCasing;
-      const strokeColor = isConfirmed ? COLORS.done : isLeading ? COLORS.lead : COLORS.alt;
+      const casingColor = isConfirmed
+        ? COLORS.confirmedCasing
+        : isUniqueProvisional
+          ? COLORS.provisionalCasing
+          : isRejected
+            ? COLORS.rejectedCasing
+            : COLORS.tiedCasing;
+      const strokeColor = isConfirmed
+        ? COLORS.confirmed
+        : isUniqueProvisional
+          ? COLORS.provisional
+          : isRejected
+            ? COLORS.rejected
+            : COLORS.tied;
+      const dashed = isConfirmed || isUniqueProvisional
+        ? undefined
+        : isTiedTop
+          ? "14 6"
+          : isRejected
+            ? "4 7"
+            : "10 6";
 
       L.polyline(pts, {
         color: casingColor,
         weight: e.connector ? 9 : 14,
-        opacity: 0.95,
+        opacity: isRejected ? 0.55 : 0.95,
         lineCap: "butt",
         interactive: false,
       }).addTo(g);
@@ -348,24 +388,30 @@ export default function MapPane(props: Props) {
       const line = L.polyline(pts, {
         color: strokeColor,
         weight: e.connector ? 6 : 11,
-        opacity: 1,
+        opacity: isRejected ? 0.65 : 1,
         lineCap: "butt",
-        dashArray: isConfirmed || isLeading ? undefined : "12 6",
+        dashArray: dashed,
       }).addTo(g);
 
-      const stateTag = isConfirmed ? "Confirmed" : isLeading ? (runState === "PROVISIONAL" ? "Provisional lead" : "Leading / tied") : `Rank ${c.rank}`;
-      line.bindTooltip(`${stateTag}: ${edgeLabel(e, e.id)} · score ${c.score}`, { sticky: true });
+      const roleLabel = isConfirmed
+        ? "Confirmed"
+        : isUniqueProvisional
+          ? "Provisional lead"
+          : isTiedTop
+            ? "Tied candidate"
+            : isRejected
+              ? "Conflicting / rejected"
+              : "Competing";
+      line.bindTooltip(`${roleLabel}: ${edgeLabel(e, e.id)} · score ${c.score} / 11`, { sticky: true });
       line.on("click", (ev) => {
         L.DomEvent.stopPropagation(ev);
         onSelectCandidate(c.edge_id);
       });
 
-      // Center lane dashed line on non-connector candidate segments
       if (!e.connector) {
-        L.polyline(pts, { color: COLORS.laneMark, weight: 1.5, dashArray: "9 9", opacity: 0.65, interactive: false }).addTo(g);
+        L.polyline(pts, { color: COLORS.laneMark, weight: 1.5, dashArray: "9 9", opacity: isRejected ? 0.35 : 0.65, interactive: false }).addTo(g);
       }
 
-      // Rank badge placed cleanly at west end (or east of vertical connectors) to avoid landmarks
       const a = e.geometry[0];
       const b = e.geometry[e.geometry.length - 1];
       const bx = e.connector ? a.x : Math.min(a.x, b.x) + Math.abs(b.x - a.x) * 0.14;
@@ -373,17 +419,18 @@ export default function MapPane(props: Props) {
       const side = e.direction === "westbound" || e.direction === "southbound" ? -1 : 1;
       const offY = e.connector ? 0 : side * -30;
       const offX = e.connector ? -28 : 0;
-      const badgeTone = isConfirmed ? "done" : isLeading ? "lead" : "alt";
+      const badgeTone = isConfirmed ? "done" : isUniqueProvisional ? "lead" : isRejected ? "rej" : "alt";
+      const badgeText = isConfirmed ? "✓" : isTiedTop ? "=" : String(c.rank);
       L.marker(ll(bx, by), {
         icon: L.divIcon({
           className: "rank-badge-wrap",
-          html: `<span class="rank-badge ${badgeTone} ${isSelected ? "selected" : ""}">${isConfirmed ? "✓" : c.rank}</span>`,
+          html: `<span class="rank-badge ${badgeTone} ${isSelected ? "selected" : ""} ${isUniqueProvisional && canCompare && compareMode === "after" ? "promoted-pulse" : ""}">${badgeText}</span>`,
           iconSize: [24, 24],
           iconAnchor: [12 + offX, 12 + offY],
         }),
         keyboard: false,
       })
-        .bindTooltip(`Select ${edgeLabel(e, e.id)} (rank ${c.rank}, score ${c.score})`, { direction: "top" })
+        .bindTooltip(`${roleLabel}: ${edgeLabel(e, e.id)} (score ${c.score} / 11)`, { direction: "top" })
         .on("click", (ev) => {
           L.DomEvent.stopPropagation(ev);
           onSelectCandidate(c.edge_id);
@@ -391,7 +438,7 @@ export default function MapPane(props: Props) {
         .addTo(g);
     }
 
-    // 5. Directional arrows along known-direction edges (positioned at 32% & 78% to avoid center landmarks)
+    // 5. Directional arrows
     for (const e of edges) {
       if (e.direction === "unknown") continue;
       const deg = heading(e.geometry);
@@ -409,7 +456,7 @@ export default function MapPane(props: Props) {
       }
     }
 
-    // 6. Junction / node caps
+    // 6. Junction caps
     const drawnNodes = new Set<string>();
     for (const e of edges) {
       for (const nid of [e.from_node, e.to_node]) {
@@ -424,7 +471,7 @@ export default function MapPane(props: Props) {
       }
     }
 
-    // 7. Corridor road reference shield (cleanly left of corridor start, zero overlap with badges or landmarks)
+    // 7. Route shields positioned cleanly west of corridor start (zero overlap)
     byRef.forEach((group, ref) => {
       const xs = group.flatMap((e) => e.geometry.map((p) => p.x));
       const ys = group.flatMap((e) => e.geometry.map((p) => p.y));
@@ -441,7 +488,7 @@ export default function MapPane(props: Props) {
       }).addTo(g);
     });
 
-    // 8. Landmarks (diamond markers with crisp alternating offset labels)
+    // 8. Landmarks with alternating non-colliding pill tooltips
     const shownLandmarks = (dataset.landmarks ?? [])
       .filter((lm) => !effectiveRegion || !dataset.regions.includes(effectiveRegion) || lm.region === effectiveRegion)
       .sort((a, b) => a.point.x - b.point.x);
@@ -459,7 +506,7 @@ export default function MapPane(props: Props) {
         .addTo(g);
     });
 
-    // 9. Caller handset position & GPS uncertainty ring (explicitly labeled as handset, never crash)
+    // 9. Caller handset position & GPS uncertainty circle (strictly separated from crash candidates)
     if (callerPosition) {
       if (callerRadius !== null && callerRadius > 0) {
         L.circle(ll(callerPosition.x, callerPosition.y), {
@@ -489,13 +536,13 @@ export default function MapPane(props: Props) {
     }
 
     fitToView(false);
-  }, [dataset, effectiveRegion, callerPosition, callerRadius, candidates, selectedEdgeId, confirmedEdgeId, runState, onSelectCandidate, visibleEdges, fitToView]);
+  }, [dataset, effectiveRegion, callerPosition, callerRadius, shownCandidates, selectedEdgeId, shownConfirmed, shownState, canCompare, compareMode, onSelectCandidate, visibleEdges, fitToView]);
 
   const hasFocusableCandidate = Boolean(selectedEdgeId || confirmedEdgeId || candidates.length > 0);
 
   return (
     <section className="pane map-stage" aria-labelledby="map-h">
-      <h2 id="map-h" className="sr-only">Offline corridor map</h2>
+      <h2 id="map-h" className="sr-only">Offline synthetic corridor map</h2>
 
       <div className="map-toolbar">
         <div className="seg-pills" role="group" aria-label="Corridor view">
@@ -504,7 +551,7 @@ export default function MapPane(props: Props) {
             className={`seg-pill ${activeRegionFilter === "all" ? "active" : ""}`}
             onClick={() => onRegionFilterChange("all")}
           >
-            All corridors
+            All
           </button>
           {dataset.regions.map((r) => (
             <button
@@ -519,6 +566,24 @@ export default function MapPane(props: Props) {
         </div>
 
         <div className="map-actions">
+          {canCompare && (
+            <div className="seg-pills" role="group" aria-label="Clarification comparison">
+              <button
+                type="button"
+                className={`seg-pill ${compareMode === "before" ? "active" : ""}`}
+                onClick={() => setCompareMode("before")}
+              >
+                Before
+              </button>
+              <button
+                type="button"
+                className={`seg-pill ${compareMode === "after" ? "active" : ""}`}
+                onClick={() => setCompareMode("after")}
+              >
+                After
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className={`btn btn-sm ${placing ? "btn-on" : "btn-quiet"}`}
@@ -526,23 +591,26 @@ export default function MapPane(props: Props) {
             onClick={onTogglePlacing}
             title="Click the map to set caller handset position"
           >
-            {placing ? "Cancel pin" : "Place pin"}
+            <IconPin width={13} height={13} />
+            {placing ? "Cancel" : "Pin"}
           </button>
           <button
             type="button"
             className="btn btn-sm btn-quiet"
             disabled={!hasFocusableCandidate}
             onClick={focusCandidate}
-            title="Zoom to the selected or leading candidate segment"
+            title="Focus selected or leading segment"
           >
+            <IconCrosshair width={13} height={13} />
             Focus candidate
           </button>
           <button
             type="button"
             className="btn btn-sm btn-quiet"
             onClick={() => fitToView(true)}
-            title="Reset map zoom to fit active corridor"
+            title="Reset corridor view"
           >
+            <IconReset width={13} height={13} />
             Reset view
           </button>
         </div>
@@ -555,11 +623,14 @@ export default function MapPane(props: Props) {
             <span>{toast}</span>
           </div>
         )}
+        {canCompare && compareMode === "before" && (
+          <div className="map-compare-pill" role="status">Viewing prior state (before update)</div>
+        )}
         <div
           ref={host}
           className="map-host"
           role="img"
-          aria-label="Offline metric road map showing divided carriageways, caller handset position, landmarks, and ranked candidate segments. Select candidates from the map or the ranked list."
+          aria-label="Offline synthetic metric corridor map showing divided carriageways, caller handset position, landmarks, and candidate segments."
         />
         <div className="map-scale" aria-hidden="true">
           <span>{scaleInfo.label}</span>
@@ -569,14 +640,14 @@ export default function MapPane(props: Props) {
 
       <div className="map-footer">
         <ul className="legend-inline" aria-label="Map legend">
-          <li><span className="lg lg-lead" />Leading / provisional</li>
-          <li><span className="lg lg-alt" />Competing</li>
+          <li><span className="lg lg-lead" />Provisional</li>
+          <li><span className="lg lg-alt" />Tied / competing</li>
           <li><span className="lg lg-done" />Confirmed</li>
-          <li><span className="lg lg-road" />Other road</li>
-          <li><span className="lg lg-caller" />Caller handset</li>
+          <li><span className="lg lg-rej" />Rejected</li>
+          <li><span className="lg lg-caller" />Handset</li>
           <li><span className="lg lg-lm" />Landmark</li>
         </ul>
-        <span className="map-attrib">Offline metric plane · No external tiles</span>
+        <span className="map-attrib">Synthetic offline plane · No real roads</span>
       </div>
     </section>
   );

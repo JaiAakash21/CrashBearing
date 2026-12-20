@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormState } from "@/lib/form";
 import { MAX_TEXT } from "@/lib/form";
-import type { Scenario } from "@/lib/types";
+import { extractClues, type ExtractedClue } from "@/lib/extract";
+import type { Dataset, Scenario } from "@/lib/types";
 import { regionLabel } from "@/lib/format";
+import { IconAlert, IconCheck, IconClock, IconHelp, IconPin, IconReset, IconSpark, IconSplit } from "./Icons";
 
 interface Props {
+  dataset: Dataset;
   scenarios: Scenario[];
-  regions: string[];
   loadedId: string | null;
   form: FormState;
   dirty: boolean;
@@ -36,27 +38,62 @@ const DIRECTIONS = [
   ["southbound", "Southbound"],
 ] as const;
 
-function scenarioMeta(caseId: string): { label: string; tone: string } {
-  if (/ambiguity|ambiguous/i.test(caseId)) return { label: "Tie", tone: "sc-amber" };
-  if (/stale|gps/i.test(caseId)) return { label: "Stale GPS", tone: "sc-blue" };
-  if (/conflict/i.test(caseId)) return { label: "Conflict", tone: "sc-red" };
-  if (/missing/i.test(caseId)) return { label: "Missing", tone: "sc-gray" };
-  return { label: "Case", tone: "sc-teal" };
+function scenarioMeta(caseId: string): { label: string; tone: string; Icon: typeof IconSplit } {
+  if (/ambiguity|ambiguous/i.test(caseId)) return { label: "Tie", tone: "sc-amber", Icon: IconSplit };
+  if (/stale|gps/i.test(caseId)) return { label: "GPS", tone: "sc-blue", Icon: IconClock };
+  if (/conflict/i.test(caseId)) return { label: "Conflict", tone: "sc-red", Icon: IconAlert };
+  if (/missing/i.test(caseId)) return { label: "Sparse", tone: "sc-gray", Icon: IconHelp };
+  return { label: "Case", tone: "sc-teal", Icon: IconPin };
+}
+
+function displayScenarioTitle(title: string): string {
+  return title.replace(/^Harbour\s+/i, "Harbour — ").replace(/^Canal\s+/i, "Canal — ");
 }
 
 export default function CasePane(p: Props) {
-  const { form } = p;
+  const { form, dataset } = p;
   const hasPos = form.x.trim() !== "" || form.y.trim() !== "";
-  const [advOpen, setAdvOpen] = useState(hasPos || form.relation.trim() !== "");
+  const [advOpen, setAdvOpen] = useState(false);
+  const [reportText, setReportText] = useState("");
+  const [dismissed, setDismissed] = useState<string[]>([]);
 
-  // Auto-expand advanced GPS section when placing a pin or loading a GPS scenario.
+  // Open advanced inputs only when user explicitly clicks Place pin.
   useEffect(() => {
-    if (p.placing || hasPos) setAdvOpen(true);
-  }, [p.placing, hasPos]);
+    if (p.placing) setAdvOpen(true);
+  }, [p.placing]);
+
+  const extracted = useMemo(() => {
+    if (!reportText.trim()) return [];
+    return extractClues(reportText, dataset).filter((c) => !dismissed.includes(`${c.field}:${c.value}`));
+  }, [reportText, dataset, dismissed]);
+
+  const applyClue = (clue: ExtractedClue) => {
+    if (clue.field === "region") p.onChange({ region: clue.value });
+    else if (clue.field === "road_ref") p.onChange({ road_ref: clue.value });
+    else if (clue.field === "landmark") p.onChange({ landmark: clue.value });
+    else if (clue.field === "relation") p.onChange({ relation: clue.value });
+    else if (clue.field === "direction") p.onChange({ direction: clue.value as FormState["direction"] });
+    else if (clue.field === "at_scene") p.onChange({ at_scene: clue.value as FormState["at_scene"] });
+    setDismissed((d) => [...d, `${clue.field}:${clue.value}`]);
+  };
+
+  const applyAllClues = () => {
+    const patch: Partial<FormState> = {};
+    for (const c of extracted) {
+      if (c.field === "region") patch.region = c.value;
+      else if (c.field === "road_ref") patch.road_ref = c.value;
+      else if (c.field === "landmark") patch.landmark = c.value;
+      else if (c.field === "relation") patch.relation = c.value;
+      else if (c.field === "direction") patch.direction = c.value as FormState["direction"];
+      else if (c.field === "at_scene") patch.at_scene = c.value as FormState["at_scene"];
+    }
+    p.onChange(patch);
+    setDismissed((d) => [...d, ...extracted.map((c) => `${c.field}:${c.value}`)]);
+  };
 
   const gpsNote =
     hasPos && (form.radius.trim() === "" || form.age.trim() === "")
-      ? "Position without radius and fix age is ignored."
+      ? "Radius and fix age required for GPS evidence."
       : hasPos && form.at_scene !== "yes"
         ? "GPS counts only when caller is confirmed at scene."
         : null;
@@ -65,15 +102,16 @@ export default function CasePane(p: Props) {
     <section className="pane scroll-pane" aria-labelledby="case-h">
       <div className="pane-head">
         <h2 id="case-h">Incident</h2>
-        {hasPos && <span className="gps-chip">GPS pin set</span>}
+        {hasPos && <span className="gps-chip"><IconPin width={11} height={11} /> GPS set</span>}
       </div>
 
       {p.scenarios.length > 0 && (
-        <div className="scenario-grid" role="group" aria-label="Synthetic scenarios">
+        <div className="scenario-grid" role="group" aria-label="Synthetic demo scenarios">
           {p.scenarios.map((s) => {
             const id = s.observations.case_id;
             const meta = scenarioMeta(id);
             const active = p.loadedId === id;
+            const Icon = meta.Icon;
             return (
               <button
                 key={id}
@@ -84,16 +122,81 @@ export default function CasePane(p: Props) {
                 aria-pressed={active}
                 onClick={() => p.onLoad(id)}
               >
-                <div style={{ minWidth: 0 }}>
-                  <span className="sc-title">{s.title}</span>
-                  <span className="sc-id">{id}</span>
-                </div>
-                <span className={`sc-badge ${meta.tone}`}>{meta.label}</span>
+                <span className="sc-title">{displayScenarioTitle(s.title)}</span>
+                <span className={`sc-badge ${meta.tone}`}>
+                  <Icon width={11} height={11} />
+                  {meta.label}
+                </span>
               </button>
             );
           })}
         </div>
       )}
+
+      {/* Optional deterministic free-text caller report extractor (English + Tamil aliases) */}
+      <div className="extractor-box">
+        <div className="extractor-head">
+          <span className="group-label"><IconSpark width={12} height={12} style={{ verticalAlign: "-1px", marginRight: 4 }} />Caller report text (optional)</span>
+          {reportText && (
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setReportText("");
+                setDismissed([]);
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <textarea
+          rows={2}
+          value={reportText}
+          onChange={(e) => {
+            setReportText(e.target.value);
+            setDismissed([]);
+          }}
+          placeholder="e.g. Near Amber Lamp on HA-101, heading east. Moved away."
+          aria-label="Free-text caller report"
+        />
+        {extracted.length > 0 && (
+          <div className="extracted-panel" role="status" aria-live="polite">
+            <div className="extracted-head">
+              <span className="muted">Review extracted clues — not auto-confirmed</span>
+              <button type="button" className="btn btn-sm btn-quiet" onClick={applyAllClues}>
+                Apply all
+              </button>
+            </div>
+            <div className="extracted-list">
+              {extracted.map((c) => (
+                <div key={`${c.field}:${c.value}`} className="clue-chip">
+                  <div className="clue-text">
+                    <strong>{c.label}: {c.field === "region" ? regionLabel(c.value) : c.value}</strong>
+                    <span className="muted">{c.source}{c.inferred ? " · inferred" : ""}</span>
+                  </div>
+                  <div className="clue-btns">
+                    <button type="button" className="mini-btn ok" onClick={() => applyClue(c)} title="Apply to form">
+                      <IconCheck width={12} height={12} />
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-btn"
+                      onClick={() => setDismissed((d) => [...d, `${c.field}:${c.value}`])}
+                      title="Dismiss"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {reportText.trim().length > 0 && extracted.length === 0 && (
+          <p className="hint">No supported dataset clues detected. Enter clues manually below.</p>
+        )}
+      </div>
 
       <form
         className="intake-form"
@@ -104,13 +207,13 @@ export default function CasePane(p: Props) {
         noValidate
       >
         <fieldset className="intake-group" disabled={p.busy}>
-          <legend className="group-label">Caller report</legend>
+          <legend className="group-label">Structured clues</legend>
           <div className="row2">
             <label className="field">
               <span>Region</span>
               <select value={form.region} onChange={(e) => p.onChange({ region: e.target.value })}>
                 <option value="">Not stated</option>
-                {p.regions.map((r) => (
+                {dataset.regions.map((r) => (
                   <option key={r} value={r}>{regionLabel(r)}</option>
                 ))}
               </select>
@@ -149,7 +252,7 @@ export default function CasePane(p: Props) {
           open={advOpen}
           onToggle={(e) => setAdvOpen((e.currentTarget as HTMLDetailsElement).open)}
         >
-          <summary>Advanced &amp; handset GPS</summary>
+          <summary>Advanced &amp; handset GPS {hasPos ? "(pin set)" : ""}</summary>
           <div className="adv-body">
             <label className="field">
               <span>Relation to landmark</span>
@@ -197,7 +300,8 @@ export default function CasePane(p: Props) {
                 aria-pressed={p.placing}
                 onClick={p.onTogglePlacing}
               >
-                {p.placing ? "Click map to place" : "Place pin on map"}
+                <IconPin width={13} height={13} />
+                {p.placing ? "Click map" : "Place pin"}
               </button>
               {hasPos && (
                 <button type="button" className="btn btn-sm btn-quiet" onClick={p.onClearPosition}>
@@ -228,21 +332,18 @@ export default function CasePane(p: Props) {
                 style={{ flex: 1 }}
                 disabled={p.busy}
                 onClick={p.onUpdateRun}
-                title="Submit edited inputs as new evidence to reopen this run"
               >
                 Add as new evidence
               </button>
             )}
             {p.loadedId && !p.dirty && (
-              <button type="button" className="btn btn-sm btn-quiet" onClick={p.onReplay}>
+              <button type="button" className="btn btn-sm btn-quiet" onClick={p.onReplay} title="Replay scenario">
+                <IconReset width={13} height={13} />
                 Replay
               </button>
             )}
           </div>
         </div>
-        {p.dirty && p.loadedId && (
-          <p className="hint">Modified from scenario — use &ldquo;Add as new evidence&rdquo; to reopen or resolve as a new run.</p>
-        )}
       </form>
     </section>
   );

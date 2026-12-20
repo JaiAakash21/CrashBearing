@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CasePane from "@/components/CasePane";
 import EvidencePane from "@/components/EvidencePane";
+import { DemoBar, EvalModal, InfoModal } from "@/components/Modals";
+import { IconChart, IconClipboard, IconInfo, IconMap, IconPlay, IconShield } from "@/components/Icons";
 import { ApiError, api } from "@/lib/api";
 import { toCandidateViews } from "@/lib/adapt";
 import { EMPTY_FORM, buildObservations, formFromScenario, sameForm, type FormState } from "@/lib/form";
@@ -20,6 +22,8 @@ interface Problem {
   details: string[];
   stale: boolean;
 }
+
+type MobileTab = "incident" | "map" | "decision";
 
 function toProblem(err: unknown, title: string): Problem {
   if (err instanceof ApiError) {
@@ -39,8 +43,13 @@ export default function Page() {
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [placing, setPlacing] = useState(false);
   const [activeRegionFilter, setActiveRegionFilter] = useState<string>("all");
+  const [mobileTab, setMobileTab] = useState<MobileTab>("incident");
+
+  const [showDemo, setShowDemo] = useState(false);
+  const [activeModal, setActiveModal] = useState<"info" | "eval" | null>(null);
 
   const [run, setRun] = useState<Assessment | null>(null);
+  const [previousRun, setPreviousRun] = useState<Assessment | null>(null);
   const [reopened, setReopened] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [audit, setAudit] = useState<AuditHistory | null>(null);
@@ -91,18 +100,21 @@ export default function Page() {
   const startRun = useCallback((obs: Observations) =>
     guarded(async () => {
       const r = await api.resolve(obs);
+      setPreviousRun(null);
       setRun(r);
       setReopened(false);
       setSelectedId(null);
       setAudit(null);
       if (obs.region) setActiveRegionFilter(obs.region);
+      setMobileTab("decision");
     }, "Could not resolve this case"), [guarded]);
 
-  const onLoad = (id: string) => {
+  const onLoad = useCallback((id: string) => {
     const s = scenarios.find((x) => x.observations.case_id === id);
     if (!s) return;
     setLoadedId(id);
     setForm(formFromScenario(s));
+    setPreviousRun(null);
     setRun(null);
     setReopened(false);
     setSelectedId(null);
@@ -110,7 +122,18 @@ export default function Page() {
     setProblem(null);
     setFormErrors([]);
     setActiveRegionFilter(s.observations.region ?? "all");
-  };
+  }, [scenarios]);
+
+  const onDemoJump = useCallback((id: string) => {
+    const s = scenarios.find((x) => x.observations.case_id === id);
+    if (!s) return;
+    setLoadedId(id);
+    setForm(formFromScenario(s));
+    setFormErrors([]);
+    setProblem(null);
+    setActiveRegionFilter(s.observations.region ?? "all");
+    void startRun(s.observations);
+  }, [scenarios, startRun]);
 
   const clockFor = () => loaded?.observations.scenario_clock ?? run?.observations.scenario_clock ?? new Date().toISOString();
 
@@ -128,6 +151,7 @@ export default function Page() {
 
   const onUpdateRun = () => {
     if (!dataset || !run) return;
+    const prev = run;
     const { run_id, revision } = run;
     const wasDecided = !!run.decision;
     const res = buildObservations(form, run.observations.case_id, run.observations.scenario_clock, dataset.version);
@@ -137,15 +161,19 @@ export default function Page() {
     }
     setFormErrors([]);
     void guarded(async () => {
-      setRun(await api.resolve(res.observations, { run_id, revision }));
+      const next = await api.resolve(res.observations, { run_id, revision });
+      setPreviousRun(prev);
+      setRun(next);
       setReopened(wasDecided);
       setSelectedId(null);
       setAudit(null);
+      setMobileTab("decision");
     }, "Could not add new evidence");
   };
 
   const onReplay = () => {
     if (!loaded) return;
+    setPreviousRun(null);
     setRun(null);
     setReopened(false);
     setAudit(null);
@@ -155,10 +183,13 @@ export default function Page() {
 
   const onClarify = (answer: string) => {
     if (!run?.engine.question) return;
+    const prev = run;
     const { run_id, revision } = run;
     const qid = run.engine.question.id;
     void guarded(async () => {
-      setRun(await api.clarify(run_id, revision, qid, answer));
+      const next = await api.clarify(run_id, revision, qid, answer);
+      setPreviousRun(prev);
+      setRun(next);
       setReopened(false);
       setSelectedId(null);
       setAudit(null);
@@ -220,6 +251,7 @@ export default function Page() {
   const radius = form.radius.trim() !== "" && Number.isFinite(Number(form.radius)) ? Number(form.radius) : null;
   const region = form.region.trim() || loaded?.observations.region || null;
   const candidateViews = useMemo(() => toCandidateViews(run), [run]);
+  const previousCandidateViews = useMemo(() => (previousRun ? toCandidateViews(previousRun) : null), [previousRun]);
   const selectCandidate = useCallback((id: string) => setSelectedId(id), []);
 
   return (
@@ -239,13 +271,43 @@ export default function Page() {
         </div>
 
         <div className="topbar-meta">
-          {dataset && <span className="dataset-pill">{dataset.version}</span>}
-          <div className="sim-pill" role="note">
+          {boot === "ready" && (
+            <nav className="top-nav" aria-label="Workspace tools">
+              <button
+                type="button"
+                className={`top-btn ${showDemo ? "active" : ""}`}
+                onClick={() => setShowDemo((v) => !v)}
+              >
+                <IconPlay width={13} height={13} />
+                <span>Demo</span>
+              </button>
+              <button type="button" className="top-btn" onClick={() => setActiveModal("eval")}>
+                <IconChart width={13} height={13} />
+                <span>Evaluation</span>
+              </button>
+              <button type="button" className="top-btn" onClick={() => setActiveModal("info")} aria-label="System and safety info">
+                <IconInfo width={13} height={13} />
+                <span>Info</span>
+              </button>
+            </nav>
+          )}
+          <div className="sim-pill" role="note" title="Synthetic demo data only — not for live emergency dispatch.">
             <span className="sim-dot" aria-hidden="true" />
-            <span>Simulation · Not for live dispatch</span>
+            <span>Demo Mode</span>
+            <span className="sim-sep">·</span>
+            <span>Not for live dispatch</span>
           </div>
         </div>
       </header>
+
+      {boot === "ready" && showDemo && (
+        <DemoBar
+          scenarios={scenarios}
+          loadedId={loadedId}
+          onSelectStep={onDemoJump}
+          onClose={() => setShowDemo(false)}
+        />
+      )}
 
       {boot === "loading" && (
         <main className="center-msg">
@@ -263,88 +325,132 @@ export default function Page() {
             <strong>{bootError.title}</strong>
             <p>{bootError.message}</p>
             <div className="btn-row" style={{ marginTop: 6 }}>
-              <button type="button" className="btn btn-sm" onClick={() => void loadAll()}>Try again</button>
+              <button type="button" className="btn btn-sm" onClick={() => void loadAll()}>Retry connection</button>
             </div>
           </div>
         </main>
       )}
 
       {boot === "ready" && dataset && (
-        <main className="workbench">
-          <CasePane
-            scenarios={scenarios}
-            regions={dataset.regions}
-            loadedId={loadedId}
-            form={form}
-            dirty={dirty}
-            busy={busy}
-            hasRun={run !== null}
-            placing={placing}
-            errors={formErrors}
-            onLoad={onLoad}
-            onChange={(patch) => {
-              setForm((f) => ({ ...f, ...patch }));
-              if (patch.region !== undefined) {
-                setActiveRegionFilter(patch.region || "all");
-              }
-            }}
-            onResolve={onResolve}
-            onReplay={onReplay}
-            onUpdateRun={onUpdateRun}
-            onTogglePlacing={() => setPlacing((v) => !v)}
-            onClearPosition={() => setForm((f) => ({ ...f, x: "", y: "" }))}
-          />
+        <>
+          <main className={`workbench tab-${mobileTab} ${showDemo ? "with-demo" : ""}`}>
+            <div className="wb-col wb-incident">
+              <CasePane
+                dataset={dataset}
+                scenarios={scenarios}
+                loadedId={loadedId}
+                form={form}
+                dirty={dirty}
+                busy={busy}
+                hasRun={run !== null}
+                placing={placing}
+                errors={formErrors}
+                onLoad={onLoad}
+                onChange={(patch) => {
+                  setForm((f) => ({ ...f, ...patch }));
+                  if (patch.region !== undefined) setActiveRegionFilter(patch.region || "all");
+                }}
+                onResolve={onResolve}
+                onReplay={onReplay}
+                onUpdateRun={onUpdateRun}
+                onTogglePlacing={() => {
+                  setPlacing((v) => {
+                    if (!v) setMobileTab("map");
+                    return !v;
+                  });
+                }}
+                onClearPosition={() => setForm((f) => ({ ...f, x: "", y: "" }))}
+              />
+            </div>
 
-          <MapPane
-            dataset={dataset}
-            region={region}
-            activeRegionFilter={activeRegionFilter}
-            callerPosition={callerPos}
-            callerRadius={radius}
-            candidates={candidateViews}
-            selectedEdgeId={selectedId}
-            confirmedEdgeId={run?.decision?.edge_id ?? null}
-            runState={run?.state ?? null}
-            revision={run?.revision ?? null}
-            placing={placing}
-            onRegionFilterChange={setActiveRegionFilter}
-            onPlace={onPlace}
-            onTogglePlacing={() => setPlacing((v) => !v)}
-            onSelectCandidate={selectCandidate}
-          />
+            <div className="wb-col wb-map">
+              <MapPane
+                dataset={dataset}
+                region={region}
+                activeRegionFilter={activeRegionFilter}
+                callerPosition={callerPos}
+                callerRadius={radius}
+                candidates={candidateViews}
+                previousCandidates={previousCandidateViews}
+                selectedEdgeId={selectedId}
+                confirmedEdgeId={run?.decision?.edge_id ?? null}
+                runState={run?.state ?? null}
+                previousRunState={previousRun?.state ?? null}
+                revision={run?.revision ?? null}
+                placing={placing}
+                onRegionFilterChange={setActiveRegionFilter}
+                onPlace={onPlace}
+                onTogglePlacing={() => setPlacing((v) => !v)}
+                onSelectCandidate={selectCandidate}
+              />
+            </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, minHeight: 0, minWidth: 0 }}>
-            {problem && (
-              <div className={`notice ${problem.stale ? "notice-caution" : "notice-danger"}`} role="alert">
-                <strong>{problem.title}</strong>
-                <p>{problem.message}</p>
-                {problem.details.length > 0 && <ul>{problem.details.map((d) => <li key={d}>{d}</li>)}</ul>}
-                <div className="btn-row" style={{ marginTop: 4 }}>
-                  {problem.stale && run && (
-                    <button type="button" className="btn btn-sm" onClick={onLoadAudit}>View audit record</button>
-                  )}
-                  <button type="button" className="btn btn-sm btn-quiet" onClick={() => setProblem(null)}>Dismiss</button>
+            <div className="wb-col wb-decision">
+              {problem && (
+                <div className={`notice ${problem.stale ? "notice-caution" : "notice-danger"}`} role="alert">
+                  <strong>{problem.title}</strong>
+                  <p>{problem.message}</p>
+                  {problem.details.length > 0 && <ul>{problem.details.map((d) => <li key={d}>{d}</li>)}</ul>}
+                  <div className="btn-row" style={{ marginTop: 4 }}>
+                    {problem.stale && run && (
+                      <button type="button" className="btn btn-sm" onClick={onLoadAudit}>View audit record</button>
+                    )}
+                    <button type="button" className="btn btn-sm btn-quiet" onClick={() => setProblem(null)}>Dismiss</button>
+                  </div>
                 </div>
-              </div>
-            )}
-            <EvidencePane
-              key={run?.run_id ?? "empty"}
-              run={run}
-              candidates={candidateViews}
-              dataset={dataset}
-              busy={busy}
-              selectedEdgeId={selectedId}
-              audit={audit}
-              reopened={reopened}
-              onSelect={setSelectedId}
-              onClarify={onClarify}
-              onConfirm={onConfirm}
-              onOverride={onOverride}
-              onLoadAudit={onLoadAudit}
-              onExportAudit={onExportAudit}
-            />
-          </div>
-        </main>
+              )}
+              <EvidencePane
+                key={run?.run_id ?? "empty"}
+                run={run}
+                previousRun={previousRun}
+                candidates={candidateViews}
+                previousCandidates={previousCandidateViews}
+                dataset={dataset}
+                busy={busy}
+                selectedEdgeId={selectedId}
+                audit={audit}
+                reopened={reopened}
+                onSelect={setSelectedId}
+                onShowMap={() => setMobileTab("map")}
+                onClarify={onClarify}
+                onConfirm={onConfirm}
+                onOverride={onOverride}
+                onLoadAudit={onLoadAudit}
+                onExportAudit={onExportAudit}
+              />
+            </div>
+          </main>
+
+          <nav className="mobile-tabs" aria-label="Console views">
+            <button
+              type="button"
+              className={`m-tab ${mobileTab === "incident" ? "active" : ""}`}
+              onClick={() => setMobileTab("incident")}
+            >
+              <IconClipboard width={16} height={16} />
+              <span>Incident</span>
+            </button>
+            <button
+              type="button"
+              className={`m-tab ${mobileTab === "map" ? "active" : ""}`}
+              onClick={() => setMobileTab("map")}
+            >
+              <IconMap width={16} height={16} />
+              <span>Map</span>
+            </button>
+            <button
+              type="button"
+              className={`m-tab ${mobileTab === "decision" ? "active" : ""}`}
+              onClick={() => setMobileTab("decision")}
+            >
+              <IconShield width={16} height={16} />
+              <span>Decision</span>
+            </button>
+          </nav>
+
+          {activeModal === "info" && <InfoModal dataset={dataset} onClose={() => setActiveModal(null)} />}
+          {activeModal === "eval" && <EvalModal onClose={() => setActiveModal(null)} />}
+        </>
       )}
     </>
   );
