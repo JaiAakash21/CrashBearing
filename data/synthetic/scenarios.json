@@ -16,5 +16,11 @@
     "scenario_clock":"2026-12-19T08:00:00Z","region":null,"road_ref":null,
     "landmark":null,"relation":null,"direction":null,
     "caller":{"at_scene":"yes","position":{"x":100000,"y":100000},"radius_m":10,"observed_at":"2026-12-19T07:59:59Z"}
+  }},
+  {"title":"Harbour conflicting road reference","observations":{
+    "case_id":"synthetic-ha-conflict","synthetic":true,"dataset_version":"synthetic-resolver-v1",
+    "scenario_clock":"2026-12-19T08:00:00Z","region":"harbour_arc","road_ref":"UNMAPPED-99",
+    "landmark":"Amber Lamp","relation":null,"direction":null,
+    "caller":{"at_scene":"unknown","position":null,"radius_m":null,"observed_at":null}
   }}
 ]

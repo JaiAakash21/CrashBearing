@@ -313,6 +313,14 @@ def assess(dataset: Dataset, observations: Observations,
         warnings.append("Leading candidates are not sufficiently separated.")
     else:
         state = EngineState.AMBIGUOUS
+        if has_negative:
+            warnings.append("Leading candidate has conflicting evidence; resolve the conflict before confirming.")
+        elif len(positives) < 2:
+            warnings.append("Fewer than two independent evidence families support the leading candidate.")
+        elif observations.region is None or top_edge.region != observations.region:
+            warnings.append("Observed region does not confirm the leading candidate.")
+        elif top_edge.direction == "unknown" or top_edge.access == "unknown":
+            warnings.append("Leading candidate has unknown direction or access in map data.")
 
     question = _question(dataset, candidates, observations, tuple(answered_question_ids))
     if state == EngineState.PROVISIONAL:
