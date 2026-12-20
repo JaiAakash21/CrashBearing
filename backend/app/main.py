@@ -126,6 +126,10 @@ def create_app(*, data_dir: Path | None = None, db_path: Path | None = None,
                 return JSONResponse(status_code=413, content={"detail": "payload_too_large"})
             client_key = request.headers.get("x-session-id") or (request.client.host if request.client else "local")
             now = time.monotonic()
+            if len(hits) > 2000:
+                stale_keys = [k for k, v in hits.items() if not v or now - v[-1] > 60.0]
+                for k in stale_keys:
+                    del hits[k]
             bucket = hits[client_key]
             while bucket and now - bucket[0] > 60.0:
                 bucket.popleft()
