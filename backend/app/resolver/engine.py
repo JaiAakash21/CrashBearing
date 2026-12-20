@@ -3,6 +3,7 @@
 from difflib import SequenceMatcher
 import math
 import re
+import unicodedata
 
 from ..models import (
     Candidate,
@@ -20,7 +21,14 @@ WEIGHTS = {"road_region": 3, "landmark": 3, "relation": 2, "direction": 2, "gps"
 
 
 def _normalise(value: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", value.lower()).strip()
+    chars = []
+    for ch in value.lower():
+        cat = unicodedata.category(ch)
+        if cat[0] in ("L", "M", "N"):
+            chars.append(ch)
+        else:
+            chars.append(" ")
+    return re.sub(r"\s+", " ", "".join(chars)).strip()
 
 
 def _bounded_fuzzy(left: str, right: str) -> float:
@@ -85,7 +93,8 @@ def _road_region_evidence(dataset: Dataset, observations: Observations, edge) ->
         parts.append("region " + ("matches" if match else "conflicts"))
     if observations.road_ref:
         candidates = [edge.road_ref, edge.road_name]
-        exact = any(_normalise(observations.road_ref) == _normalise(value) for value in candidates)
+        norm_ref = _normalise(observations.road_ref)
+        exact = bool(norm_ref) and any(norm_ref == _normalise(value) for value in candidates)
         ratios = [_bounded_fuzzy(observations.road_ref, value) for value in candidates]
         fuzzy = not exact and max(ratios) > 0
         if exact:
@@ -97,7 +106,12 @@ def _road_region_evidence(dataset: Dataset, observations: Observations, edge) ->
         else:
             supports.append(-1.0)
             parts.append("road reference conflicts")
-    support = sum(supports) / len(supports) if supports else 0.0
+    if supports and any(s > 0 for s in supports) and any(s < 0 for s in supports):
+        # Never mask an explicit region vs road_ref contradiction by averaging to 0.
+        support = -0.5
+        parts.append("region and road reference conflict")
+    else:
+        support = sum(supports) / len(supports) if supports else 0.0
     if support > 1:
         support = 1.0
     return Evidence(
@@ -117,8 +131,8 @@ def _landmark_evidence(dataset: Dataset, observations: Observations, edge) -> Ev
     matches = []
     for landmark in dataset.landmarks:
         values = [landmark.label, *landmark.aliases]
-        exact = any(clue == _normalise(value) for value in values)
-        fuzzy = any(_bounded_fuzzy(observations.landmark, value) for value in values)
+        exact = bool(clue) and any(clue == _normalise(value) for value in values)
+        fuzzy = bool(clue) and any(_bounded_fuzzy(observations.landmark, value) for value in values)
         if exact or fuzzy:
             matches.append((landmark, exact, fuzzy))
     related = [landmark for landmark, exact, fuzzy in matches if edge.id in landmark.related_edge_ids]
@@ -292,13 +306,27 @@ def assess(dataset: Dataset, observations: Observations,
     )
     road_conflict = False
     if observations.road_ref:
-        road_conflict = not any(
-            _normalise(observations.road_ref) == _normalise(value)
+        norm_road = _normalise(observations.road_ref)
+        road_conflict = not norm_road or not any(
+            norm_road == _normalise(value)
             or _bounded_fuzzy(observations.road_ref, value)
             for edge in dataset.edges
             for value in (edge.road_ref, edge.road_name)
         )
-    if region_conflict or road_conflict:
+    cross_region_conflict = (
+        observations.region is not None
+        and observations.road_ref is not None
+        and not any(
+            edge.region == observations.region
+            and (
+                bool(_normalise(observations.road_ref))
+                and _normalise(observations.road_ref) in (_normalise(edge.road_ref), _normalise(edge.road_name))
+                or any(_bounded_fuzzy(observations.road_ref, v) for v in (edge.road_ref, edge.road_name))
+            )
+            for edge in dataset.edges
+        )
+    )
+    if region_conflict or road_conflict or cross_region_conflict:
         state = EngineState.CONFLICT
         warnings.append("Supplied region or road reference conflicts with fixture data.")
     elif (len(positives) >= 2 and not has_negative and gap >= 2

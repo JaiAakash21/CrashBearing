@@ -58,6 +58,35 @@ class ResolverTests(unittest.TestCase):
         self.assertEqual(self.dataset.version, "synthetic-resolver-v1")
         self.assertEqual(set(self.dataset.regions), {"harbour_arc", "canal_cross"})
 
+    def test_cross_region_road_ref_conflicts_instead_of_provisional(self):
+        observations = Observations.model_validate({
+            **self.scenarios[0].model_dump(),
+            "region": "harbour_arc",
+            "road_ref": "CC-204",
+            "direction": "eastbound",
+        })
+        result = assess(self.dataset, observations, ())
+        self.assertEqual(result.state, EngineState.CONFLICT)
+
+    def test_unicode_normalization_prevents_empty_false_match(self):
+        ds_data = self.dataset.model_dump()
+        ds_data["landmarks"][0]["aliases"].append("கடிகார தூண்")
+        ds = Dataset.model_validate(ds_data)
+        obs_match = Observations.model_validate({
+            **self.scenarios[0].model_dump(),
+            "landmark": "கடிகார தூண்",
+        })
+        obs_miss = Observations.model_validate({
+            **self.scenarios[0].model_dump(),
+            "landmark": "அறியாத இடம்",
+        })
+        r_match = assess(ds, obs_match, ())
+        r_miss = assess(ds, obs_miss, ())
+        lm_match = next(ev for ev in r_match.candidates[0].evidence if ev.family == "landmark")
+        lm_miss = next(ev for ev in r_miss.candidates[0].evidence if ev.family == "landmark")
+        self.assertEqual(lm_match.support, 1.0)
+        self.assertEqual(lm_miss.support, -1.0)
+
 
 if __name__ == "__main__":
     unittest.main()
