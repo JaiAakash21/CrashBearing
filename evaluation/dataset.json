@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0",
+  "version": "eval-synthetic-v1",
+  "synthetic": true,
+  "coordinate_system": "local_metric_xy",
+  "source": "Standalone synthetic evaluation fixture (not authored by Member 4; not public map geometry)",
+  "regions": ["east_viaduct", "market_loop", "river_bypass"],
+  "nodes": [
+    {"id": "ev_w0", "point": {"x": 0, "y": 0}, "source": "eval fixture"},
+    {"id": "ev_e0", "point": {"x": 400, "y": 0}, "source": "eval fixture"},
+    {"id": "ev_e1", "point": {"x": 400, "y": 24}, "source": "eval fixture"},
+    {"id": "ev_w1", "point": {"x": 0, "y": 24}, "source": "eval fixture"},
+    {"id": "ev_s0", "point": {"x": 200, "y": -100}, "source": "eval fixture"},
+    {"id": "ml_w0", "point": {"x": 1000, "y": 0}, "source": "eval fixture"},
+    {"id": "ml_e0", "point": {"x": 1350, "y": 0}, "source": "eval fixture"},
+    {"id": "ml_e1", "point": {"x": 1350, "y": 80}, "source": "eval fixture"},
+    {"id": "ml_w1", "point": {"x": 1000, "y": 80}, "source": "eval fixture"},
+    {"id": "rb_n0", "point": {"x": 2000, "y": 200}, "source": "eval fixture"},
+    {"id": "rb_s0", "point": {"x": 2000, "y": -200}, "source": "eval fixture"},
+    {"id": "rb_s1", "point": {"x": 2028, "y": -200}, "source": "eval fixture"},
+    {"id": "rb_n1", "point": {"x": 2028, "y": 200}, "source": "eval fixture"}
+  ],
+  "edges": [
+    {"id": "ev_east", "region": "east_viaduct", "from_node": "ev_w0", "to_node": "ev_e0", "geometry": [{"x": 0, "y": 0}, {"x": 400, "y": 0}], "road_ref": "EV-101", "road_name": "East Viaduct Eastbound", "road_class": "primary", "direction": "eastbound", "access": "allowed", "connector": false, "source": "eval fixture"},
+    {"id": "ev_west", "region": "east_viaduct", "from_node": "ev_e1", "to_node": "ev_w1", "geometry": [{"x": 400, "y": 24}, {"x": 0, "y": 24}], "road_ref": "EV-101", "road_name": "East Viaduct Westbound", "road_class": "primary", "direction": "westbound", "access": "allowed", "connector": false, "source": "eval fixture"},
+    {"id": "ev_conn", "region": "east_viaduct", "from_node": "ev_e0", "to_node": "ev_e1", "geometry": [{"x": 400, "y": 0}, {"x": 400, "y": 24}], "road_ref": "EV-101 Link", "road_name": "East Viaduct U-Turn Link", "road_class": "connector", "direction": "unknown", "access": "allowed", "connector": true, "source": "eval fixture"},
+    {"id": "ev_service", "region": "east_viaduct", "from_node": "ev_s0", "to_node": "ev_e0", "geometry": [{"x": 200, "y": -100}, {"x": 400, "y": 0}], "road_ref": "EV-SVC", "road_name": "East Viaduct Service Access", "road_class": "service", "direction": "eastbound", "access": "restricted", "connector": false, "source": "eval fixture"},
+    {"id": "ml_south", "region": "market_loop", "from_node": "ml_w0", "to_node": "ml_e0", "geometry": [{"x": 1000, "y": 0}, {"x": 1350, "y": 0}], "road_ref": "ML-22", "road_name": "Market Loop South", "road_class": "primary", "direction": "eastbound", "access": "allowed", "connector": false, "source": "eval fixture"},
+    {"id": "ml_north", "region": "market_loop", "from_node": "ml_e1", "to_node": "ml_w1", "geometry": [{"x": 1350, "y": 80}, {"x": 1000, "y": 80}], "road_ref": "ML-22", "road_name": "Market Loop North", "road_class": "primary", "direction": "westbound", "access": "allowed", "connector": false, "source": "eval fixture"},
+    {"id": "ml_alley", "region": "market_loop", "from_node": "ml_e0", "to_node": "ml_e1", "geometry": [{"x": 1350, "y": 0}, {"x": 1350, "y": 80}], "road_ref": "ML-ALLEY", "road_name": "Market Loop Side Lane", "road_class": "local", "direction": "northbound", "access": "unknown", "connector": false, "source": "eval fixture"},
+    {"id": "rb_south", "region": "river_bypass", "from_node": "rb_n0", "to_node": "rb_s0", "geometry": [{"x": 2000, "y": 200}, {"x": 2000, "y": -200}], "road_ref": "RB-9", "road_name": "River Bypass Southbound", "road_class": "primary", "direction": "southbound", "access": "allowed", "connector": false, "source": "eval fixture"},
+    {"id": "rb_north", "region": "river_bypass", "from_node": "rb_s1", "to_node": "rb_n1", "geometry": [{"x": 2028, "y": -200}, {"x": 2028, "y": 200}], "road_ref": "RB-9", "road_name": "River Bypass Northbound", "road_class": "primary", "direction": "northbound", "access": "allowed", "connector": false, "source": "eval fixture"},
+    {"id": "rb_link", "region": "river_bypass", "from_node": "rb_s0", "to_node": "rb_s1", "geometry": [{"x": 2000, "y": -200}, {"x": 2028, "y": -200}], "road_ref": "RB-9 Link", "road_name": "River Bypass Bridge Link", "road_class": "connector", "direction": "unknown", "access": "allowed", "connector": true, "source": "eval fixture"}
+  ],
+  "landmarks": [
+    {"id": "ev_clock", "region": "east_viaduct", "label": "Viaduct Clock Pillar", "aliases": ["Clock Pillar", "EV Clock", "கடிகார தூண்"], "point": {"x": 180, "y": 12}, "related_edge_ids": ["ev_east", "ev_west"], "kind": "fictional pillar", "source": "eval fixture"},
+    {"id": "ev_depot", "region": "east_viaduct", "label": "Viaduct Signal Depot", "aliases": ["Signal Depot", "Old Depot"], "point": {"x": 360, "y": 12}, "related_edge_ids": ["ev_east", "ev_west", "ev_conn"], "kind": "fictional depot", "source": "eval fixture"},
+    {"id": "ev_yard", "region": "east_viaduct", "label": "Maintenance Yard Gate", "aliases": ["Yard Gate"], "point": {"x": 290, "y": -55}, "related_edge_ids": ["ev_service"], "kind": "fictional gate", "source": "eval fixture"},
+    {"id": "ml_tank", "region": "market_loop", "label": "Market Water Tank", "aliases": ["Water Tank", "நீர் தொட்டி"], "point": {"x": 1180, "y": 40}, "related_edge_ids": ["ml_south", "ml_north"], "kind": "fictional tank", "source": "eval fixture"},
+    {"id": "ml_arch", "region": "market_loop", "label": "Market East Arch", "aliases": ["East Arch"], "point": {"x": 1350, "y": 40}, "related_edge_ids": ["ml_alley"], "kind": "fictional arch", "source": "eval fixture"},
+    {"id": "rb_tower", "region": "river_bypass", "label": "River Watch Tower", "aliases": ["Watch Tower", "RB Tower", "ஆற்று கோபுரம்"], "point": {"x": 2014, "y": 0}, "related_edge_ids": ["rb_south", "rb_north"], "kind": "fictional tower", "source": "eval fixture"},
+    {"id": "rb_sluice", "region": "river_bypass", "label": "River Sluice Gate", "aliases": ["Sluice Gate"], "point": {"x": 2014, "y": -200}, "related_edge_ids": ["rb_link", "rb_south", "rb_north"], "kind": "fictional gate", "source": "eval fixture"}
+  ]
+}

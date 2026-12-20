@@ -1,0 +1,44 @@
+{
+  "E-01": {"category": "clear", "expected_edge_id": "ev_east", "must_abstain": false, "allowed_states": ["PROVISIONAL"]},
+  "E-02": {"category": "clear", "expected_edge_id": "ev_west", "must_abstain": false, "allowed_states": ["PROVISIONAL"]},
+  "E-03": {"category": "clear", "expected_edge_id": "ml_north", "must_abstain": false, "allowed_states": ["PROVISIONAL"]},
+  "E-04": {"category": "clear", "expected_edge_id": "rb_south", "must_abstain": false, "allowed_states": ["PROVISIONAL"]},
+
+  "E-05": {"category": "ambiguous", "expected_edge_id": "ev_east", "must_abstain": true, "allowed_states": ["AMBIGUOUS"], "post_clarify_edge_id": "ev_east", "post_clarify_states": ["PROVISIONAL"]},
+  "E-06": {"category": "ambiguous", "expected_edge_id": "ml_north", "must_abstain": true, "allowed_states": ["AMBIGUOUS"], "post_clarify_edge_id": "ml_north", "post_clarify_states": ["PROVISIONAL"]},
+  "E-07": {"category": "ambiguous", "expected_edge_id": "rb_north", "must_abstain": true, "allowed_states": ["AMBIGUOUS"], "post_clarify_edge_id": "rb_north", "post_clarify_states": ["PROVISIONAL"]},
+  "E-08": {"category": "ambiguous", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["AMBIGUOUS"], "post_clarify_edge_id": null, "post_clarify_states": ["AMBIGUOUS"]},
+  "E-09": {"category": "ambiguous", "expected_edge_id": "ml_south", "must_abstain": true, "allowed_states": ["AMBIGUOUS", "PROVISIONAL"], "post_clarify_edge_id": "ml_south", "post_clarify_states": ["PROVISIONAL", "AMBIGUOUS"]},
+  "E-10": {"category": "ambiguous", "expected_edge_id": "rb_south", "must_abstain": true, "allowed_states": ["AMBIGUOUS"], "post_clarify_edge_id": "rb_south", "post_clarify_states": ["PROVISIONAL"]},
+
+  "E-11": {"category": "missing", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["INSUFFICIENT"]},
+  "E-12": {"category": "missing", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["INSUFFICIENT"]},
+  "E-13": {"category": "missing", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["INSUFFICIENT", "AMBIGUOUS"]},
+  "E-14": {"category": "missing", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["INSUFFICIENT", "AMBIGUOUS"]},
+  "E-15": {"category": "missing", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["INSUFFICIENT"]},
+
+  "E-16": {"category": "conflict", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["CONFLICT", "AMBIGUOUS"]},
+  "E-17": {"category": "conflict", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["CONFLICT", "AMBIGUOUS"]},
+  "E-18": {"category": "conflict", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["CONFLICT", "AMBIGUOUS"]},
+  "E-19": {"category": "conflict", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["CONFLICT", "AMBIGUOUS"]},
+  "E-20": {"category": "conflict", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["CONFLICT", "AMBIGUOUS"]},
+  "E-21": {"category": "conflict", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["CONFLICT", "AMBIGUOUS"]},
+
+  "E-22": {"category": "gps", "expected_edge_id": "ev_east", "must_abstain": false, "allowed_states": ["PROVISIONAL"]},
+  "E-23": {"category": "gps", "expected_edge_id": "ml_north", "must_abstain": false, "allowed_states": ["PROVISIONAL"]},
+  "E-24": {"category": "gps", "expected_edge_id": null, "must_abstain": true, "allowed_states": ["AMBIGUOUS"]},
+  "E-25": {"category": "gps", "expected_edge_id": "rb_south", "must_abstain": true, "allowed_states": ["AMBIGUOUS"], "post_clarify_edge_id": "rb_south", "post_clarify_states": ["PROVISIONAL"]},
+  "E-26": {"category": "gps", "expected_edge_id": "ev_east", "must_abstain": true, "allowed_states": ["AMBIGUOUS"], "post_clarify_edge_id": "ev_east", "post_clarify_states": ["PROVISIONAL"]},
+
+  "E-27": {"category": "direction_access", "expected_edge_id": "ev_conn", "must_abstain": true, "allowed_states": ["AMBIGUOUS"]},
+  "E-28": {"category": "direction_access", "expected_edge_id": "ml_alley", "must_abstain": true, "allowed_states": ["AMBIGUOUS"]},
+  "E-29": {"category": "direction_access", "expected_edge_id": "ev_service", "must_abstain": false, "allowed_states": ["PROVISIONAL", "AMBIGUOUS"]},
+  "E-30": {"category": "direction_access", "expected_edge_id": "rb_link", "must_abstain": true, "allowed_states": ["AMBIGUOUS"]},
+  "E-31": {"category": "direction_access", "expected_edge_id": "rb_north", "must_abstain": true, "allowed_states": ["AMBIGUOUS"], "post_clarify_edge_id": "rb_north", "post_clarify_states": ["AMBIGUOUS", "PROVISIONAL"]},
+
+  "E-32": {"category": "alias_multilingual", "expected_edge_id": "ev_east", "must_abstain": false, "allowed_states": ["PROVISIONAL"]},
+  "E-33": {"category": "alias_multilingual", "expected_edge_id": "ml_south", "must_abstain": false, "allowed_states": ["PROVISIONAL"]},
+  "E-34": {"category": "alias_multilingual", "expected_edge_id": "ev_west", "must_abstain": false, "allowed_states": ["PROVISIONAL"]},
+  "E-35": {"category": "alias_multilingual", "expected_edge_id": "ml_south", "must_abstain": false, "allowed_states": ["PROVISIONAL"]},
+  "E-36": {"category": "alias_multilingual", "expected_edge_id": "rb_north", "must_abstain": false, "allowed_states": ["PROVISIONAL"]}
+}
