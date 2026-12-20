@@ -5,7 +5,10 @@ from uuid import uuid4
 import json
 import logging
 import os
+import re
 import sqlite3
+import time
+from collections import defaultdict, deque
 from typing import Callable
 
 from fastapi import FastAPI, HTTPException, Request
@@ -24,6 +27,13 @@ logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[2]
 NOTICE = "Simulation only — not for live dispatch. Continue approved emergency procedures independently."
 WEIGHTS = {"road_region":3, "landmark":3, "relation":2, "direction":2, "gps":1}
+MAX_BODY_BYTES = 65_536
+SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
+
+def _parse_origins() -> list[str]:
+    raw = os.getenv("CRASHBEARING_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip() and o.strip() != "*"]
+    return origins or ["http://localhost:3000", "http://127.0.0.1:3000"]
 
 def load_inputs(data_dir: Path):
     dataset = Dataset.model_validate_json((data_dir / "dataset.json").read_text(encoding="utf-8"))
@@ -96,9 +106,37 @@ def check_engine(dataset: Dataset, obs: Observations, result: EngineResult,
 def create_app(*, data_dir: Path | None = None, db_path: Path | None = None,
                resolver: Resolver | None = None, clock: Callable = lambda: datetime.now(timezone.utc)):
     app = FastAPI(title="CrashBearing Simulation API", version="1.0.0", description=NOTICE)
+    require_session = os.getenv("CRASHBEARING_REQUIRE_SESSION", "0") == "1"
+    rate_limit = max(10, int(os.getenv("CRASHBEARING_RATE_LIMIT_PER_MIN", "120")))
+    hits: dict[str, deque[float]] = defaultdict(deque)
+
     app.add_middleware(CORSMiddleware,
-        allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
-        allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+        allow_origins=_parse_origins(),
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "X-Session-Id"])
+
+    @app.middleware("http")
+    async def safety_guards(request: Request, call_next):
+        if request.method == "POST":
+            cl = request.headers.get("content-length")
+            if cl and cl.isdigit() and int(cl) > MAX_BODY_BYTES:
+                return JSONResponse(status_code=413, content={"detail": "payload_too_large"})
+            body = await request.body()
+            if len(body) > MAX_BODY_BYTES:
+                return JSONResponse(status_code=413, content={"detail": "payload_too_large"})
+            client_key = request.headers.get("x-session-id") or (request.client.host if request.client else "local")
+            now = time.monotonic()
+            bucket = hits[client_key]
+            while bucket and now - bucket[0] > 60.0:
+                bucket.popleft()
+            if len(bucket) >= rate_limit:
+                return JSONResponse(status_code=429, content={"detail": "rate_limit_exceeded"})
+            bucket.append(now)
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
     data_dir = data_dir or Path(os.getenv("CRASHBEARING_DATA_DIR", str(ROOT / "data/synthetic")))
     db_path = db_path or Path(os.getenv("CRASHBEARING_AUDIT_DB", str(ROOT / ".local/audit.sqlite3")))
     if resolver is None:
@@ -139,13 +177,23 @@ def create_app(*, data_dir: Path | None = None, db_path: Path | None = None,
         logger.exception("Audit storage failure")
         return JSONResponse(status_code=503, content={"detail":"audit_unavailable"})
 
+    def get_owner(request: Request) -> str:
+        raw = request.headers.get("x-session-id", "").strip()
+        if not raw:
+            if require_session:
+                raise HTTPException(400, detail="missing_session_id")
+            return ""
+        if not SESSION_RE.match(raw):
+            raise HTTPException(400, detail="invalid_session_id")
+        return raw
+
     def require_dataset() -> Dataset:
         if dataset is None:
             raise HTTPException(503, detail="dataset_unavailable")
         return dataset
 
-    def latest(run_id, revision):
-        previous = store.latest(run_id).assessment
+    def latest(run_id, revision, owner_id=""):
+        previous = store.latest(run_id, owner_id=owner_id).assessment
         if previous.revision != revision:
             raise StaleRevision
         if previous.observations.dataset_version != require_dataset().version:
@@ -185,14 +233,15 @@ def create_app(*, data_dir: Path | None = None, db_path: Path | None = None,
         return scenarios
 
     @app.post("/resolve", response_model=Assessment)
-    def resolve(req: ResolveRequest):
+    def resolve(req: ResolveRequest, request: Request):
+        owner_id = get_owner(request)
         obs = req.observations
         if req.run_id is None:
             result = compute(obs)
             a = make_assessment(str(uuid4()), 1, obs, result)
-            store.append(AuditEvent(action="resolve", assessment=a), None)
+            store.append(AuditEvent(action="resolve", assessment=a), None, owner_id=owner_id)
             return a
-        previous = latest(req.run_id, req.revision)
+        previous = latest(req.run_id, req.revision, owner_id=owner_id)
         if obs.case_id != previous.observations.case_id:
             raise HTTPException(409, detail="case_id_mismatch")
         if obs == previous.observations:
@@ -201,12 +250,13 @@ def create_app(*, data_dir: Path | None = None, db_path: Path | None = None,
         # All previous decisions remain in the immutable audit history.
         result = compute(obs)
         a = make_assessment(req.run_id, previous.revision + 1, obs, result)
-        store.append(AuditEvent(action="new_evidence", assessment=a), req.revision)
+        store.append(AuditEvent(action="new_evidence", assessment=a), req.revision, owner_id=owner_id)
         return a
 
     @app.post("/clarify", response_model=Assessment)
-    def clarify(req: ClarifyRequest):
-        previous = latest(req.run_id, req.revision)
+    def clarify(req: ClarifyRequest, request: Request):
+        owner_id = get_owner(request)
+        previous = latest(req.run_id, req.revision, owner_id=owner_id)
         question = previous.engine.question
         if previous.decision is not None:
             raise HTTPException(409, detail="decision_already_recorded_use_new_evidence")
@@ -221,12 +271,13 @@ def create_app(*, data_dir: Path | None = None, db_path: Path | None = None,
         asked = (*previous.answered_question_ids, question.id)
         result = compute(obs, asked)
         a = make_assessment(req.run_id, previous.revision + 1, obs, result, asked)
-        store.append(AuditEvent(action="clarify", assessment=a, clarification=req), req.revision)
+        store.append(AuditEvent(action="clarify", assessment=a, clarification=req), req.revision, owner_id=owner_id)
         return a
 
     @app.post("/confirm", response_model=Assessment)
-    def confirm(req: ConfirmRequest):
-        previous = latest(req.run_id, req.revision)
+    def confirm(req: ConfirmRequest, request: Request):
+        owner_id = get_owner(request)
+        previous = latest(req.run_id, req.revision, owner_id=owner_id)
         if previous.decision is not None:
             raise HTTPException(409, detail="decision_already_recorded")
         if req.mode == "confirm" and req.edge_id not in {c.edge_id for c in previous.engine.candidates}:
@@ -237,12 +288,13 @@ def create_app(*, data_dir: Path | None = None, db_path: Path | None = None,
         state = State.OPERATOR_CONFIRMED if req.mode == "confirm" else State.OPERATOR_OVERRIDE
         a = make_assessment(req.run_id, previous.revision + 1, previous.observations,
                             previous.engine, previous.answered_question_ids, decision, state)
-        store.append(AuditEvent(action=req.mode, assessment=a), req.revision)
+        store.append(AuditEvent(action=req.mode, assessment=a), req.revision, owner_id=owner_id)
         return a
 
     @app.get("/audit/{run_id}", response_model=AuditHistory)
-    def audit(run_id: str):
-        return AuditHistory(run_id=run_id, events=store.history(run_id))
+    def audit(run_id: str, request: Request):
+        owner_id = get_owner(request)
+        return AuditHistory(run_id=run_id, events=store.history(run_id, owner_id=owner_id))
 
     return app
 

@@ -14,7 +14,11 @@ class AuditStore:
         with self._connect() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS audit_events(
                 run_id TEXT NOT NULL, revision INTEGER NOT NULL,
-                event_json TEXT NOT NULL, PRIMARY KEY(run_id, revision))""")
+                event_json TEXT NOT NULL, owner_id TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY(run_id, revision))""")
+            cols = {row[1] for row in db.execute("PRAGMA table_info(audit_events)").fetchall()}
+            if "owner_id" not in cols:
+                db.execute("ALTER TABLE audit_events ADD COLUMN owner_id TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def _connect(self):
@@ -25,31 +29,44 @@ class AuditStore:
         finally:
             db.close()
 
-    def history(self, run_id: str) -> list[AuditEvent]:
+    def history(self, run_id: str, owner_id: str = "") -> list[AuditEvent]:
         with self._connect() as db:
-            rows = db.execute("SELECT event_json FROM audit_events WHERE run_id=? ORDER BY revision", (run_id,)).fetchall()
-        if not rows:
+            rows = db.execute(
+                "SELECT event_json, owner_id FROM audit_events WHERE run_id=? ORDER BY revision",
+                (run_id,),
+            ).fetchall()
+        if not rows or rows[0][1] != owner_id:
             raise MissingRun
         return [AuditEvent.model_validate_json(row[0]) for row in rows]
 
-    def latest(self, run_id: str) -> AuditEvent:
+    def latest(self, run_id: str, owner_id: str = "") -> AuditEvent:
         with self._connect() as db:
-            row = db.execute("SELECT event_json FROM audit_events WHERE run_id=? ORDER BY revision DESC LIMIT 1", (run_id,)).fetchone()
-        if row is None:
+            row = db.execute(
+                "SELECT event_json, owner_id FROM audit_events WHERE run_id=? ORDER BY revision DESC LIMIT 1",
+                (run_id,),
+            ).fetchone()
+        if row is None or row[1] != owner_id:
             raise MissingRun
         return AuditEvent.model_validate_json(row[0])
 
-    def append(self, event: AuditEvent, expected_revision: int | None) -> None:
+    def append(self, event: AuditEvent, expected_revision: int | None, owner_id: str = "") -> None:
         assessment = event.assessment
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT MAX(revision) FROM audit_events WHERE run_id=?", (assessment.run_id,)).fetchone()
-            actual = row[0]
+            row = db.execute(
+                "SELECT MAX(revision), MIN(owner_id) FROM audit_events WHERE run_id=?",
+                (assessment.run_id,),
+            ).fetchone()
+            actual, existing_owner = row[0], row[1]
+            if actual is not None and existing_owner != owner_id:
+                raise MissingRun
             if actual != expected_revision:
                 if actual is None:
                     raise MissingRun
                 raise StaleRevision
             if assessment.revision != (actual or 0) + 1:
                 raise ValueError("non-contiguous revision")
-            db.execute("INSERT INTO audit_events VALUES (?, ?, ?)",
-                       (assessment.run_id, assessment.revision, event.model_dump_json()))
+            db.execute(
+                "INSERT INTO audit_events (run_id, revision, event_json, owner_id) VALUES (?, ?, ?, ?)",
+                (assessment.run_id, assessment.revision, event.model_dump_json(), owner_id),
+            )

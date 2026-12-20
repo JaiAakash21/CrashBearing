@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: crashbearing-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: CRASHBEARING_AUDIT_DB
+        value: /data/audit.sqlite3
+      - key: CRASHBEARING_DATA_DIR
+        value: /app/data/synthetic
+      - key: CRASHBEARING_ALLOWED_ORIGINS
+        sync: false
+      - key: CRASHBEARING_REQUIRE_SESSION
+        value: "1"
+      - key: CRASHBEARING_RATE_LIMIT_PER_MIN
+        value: "60"
+    disk:
+      name: crashbearing-audit-data
+      mountPath: /data
+      sizeGB: 1

@@ -10,3 +10,5 @@ node_modules/
 .next/
 
 .local/
+artifacts/submission/
+*.zip

@@ -40,7 +40,28 @@ const ERROR_MESSAGES: Record<string, string> = {
   audit_unavailable: "The audit store is currently unavailable.",
   run_not_found: "The requested run record could not be found.",
   invalid_answer_option: "The selected clarification answer is not valid for this question.",
+  payload_too_large: "Submitted payload exceeds the maximum allowed size.",
+  rate_limit_exceeded: "Too many requests. Wait a moment and try again.",
+  missing_session_id: "Browser session header is required.",
+  invalid_session_id: "Browser session header is invalid.",
 };
+
+function getSessionId(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const key = "crashbearing_session_id";
+    let id = window.sessionStorage.getItem(key);
+    if (!id) {
+      id = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `cb-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+      window.sessionStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return "";
+  }
+}
 
 /** FastAPI errors: {detail: string} or {detail: [{loc, msg, type}]}; also tolerates {detail:{message}}. */
 function parseErrorBody(status: number, body: unknown): ApiError {
@@ -64,10 +85,15 @@ function parseErrorBody(status: number, body: unknown): ApiError {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
+  const sessionId = getSessionId();
   try {
     res = await fetch(`${API_BASE}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+      headers: {
+        "Content-Type": "application/json",
+        ...(sessionId ? { "X-Session-Id": sessionId } : {}),
+        ...(init?.headers ?? {}),
+      },
       cache: "no-store",
     });
   } catch {

@@ -211,5 +211,23 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(c.post("/resolve", json={"observations": observations}).status_code, 503)
                 c.close()
 
+    def test_session_isolation_prevents_cross_user_access(self):
+        a = self.client.post("/resolve", json={"observations": OBS}, headers={"X-Session-Id": "session-alpha-123"})
+        self.assertEqual(a.status_code, 200)
+        run_id = a.json()["run_id"]
+        self.assertEqual(self.client.get(f"/audit/{run_id}", headers={"X-Session-Id": "session-alpha-123"}).status_code, 200)
+        self.assertEqual(self.client.get(f"/audit/{run_id}", headers={"X-Session-Id": "session-beta-456"}).status_code, 404)
+        self.assertEqual(self.client.get(f"/audit/{run_id}").status_code, 404)
+        self.assertEqual(self.client.post("/clarify", json={
+            "run_id": run_id, "revision": 1, "question_id": "q-road", "answer": "main"
+        }, headers={"X-Session-Id": "session-beta-456"}).status_code, 404)
+
+    def test_payload_size_limit_and_security_headers(self):
+        r = self.client.post("/resolve", content="x" * 70_000, headers={"Content-Type": "application/json"})
+        self.assertEqual(r.status_code, 413)
+        h = self.client.get("/health")
+        self.assertEqual(h.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(h.headers.get("x-frame-options"), "DENY")
+
 if __name__ == "__main__":
     unittest.main()
