@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from fastapi.testclient import TestClient
 
+from backend.app.engine import unavailable_resolver
 from backend.app.main import create_app, ROOT
 from backend.app.models import Candidate, EngineResult, Evidence, Question, QuestionOption
 from scripts.integration_smoke import run as run_integration_smoke
@@ -157,7 +158,7 @@ class ApiTests(unittest.TestCase):
         c.close()
 
     def test_fallback_abstains(self):
-        c=TestClient(create_app(data_dir=EXAMPLES,db_path=self.db))
+        c=TestClient(create_app(data_dir=EXAMPLES,db_path=self.db,resolver=unavailable_resolver))
         self.assertEqual(c.get("/health").status_code,503)
         r=c.post("/resolve",json={"observations":OBS})
         self.assertEqual(r.status_code,200)

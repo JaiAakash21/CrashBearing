@@ -1,0 +1,20 @@
+[
+  {"title":"Harbour ambiguous divided carriageways","observations":{
+    "case_id":"synthetic-ha-ambiguity","synthetic":true,"dataset_version":"synthetic-resolver-v1",
+    "scenario_clock":"2026-12-19T08:00:00Z","region":"harbour_arc","road_ref":"HA-101",
+    "landmark":"Amber Lamp","relation":null,"direction":null,
+    "caller":{"at_scene":"unknown","position":null,"radius_m":null,"observed_at":null}
+  }},
+  {"title":"Canal stale GPS is non-evidential","observations":{
+    "case_id":"synthetic-cc-stale-gps","synthetic":true,"dataset_version":"synthetic-resolver-v1",
+    "scenario_clock":"2026-12-19T08:00:00Z","region":"canal_cross","road_ref":"CC-204",
+    "landmark":"Blue Pump","relation":null,"direction":"eastbound",
+    "caller":{"at_scene":"yes","position":{"x":650,"y":50},"radius_m":20,"observed_at":"2026-12-19T07:55:00Z"}
+  }},
+  {"title":"Missing and off-map evidence","observations":{
+    "case_id":"synthetic-missing","synthetic":true,"dataset_version":"synthetic-resolver-v1",
+    "scenario_clock":"2026-12-19T08:00:00Z","region":null,"road_ref":null,
+    "landmark":null,"relation":null,"direction":null,
+    "caller":{"at_scene":"yes","position":{"x":100000,"y":100000},"radius_m":10,"observed_at":"2026-12-19T07:59:59Z"}
+  }}
+]

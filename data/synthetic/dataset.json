@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "version": "synthetic-resolver-v1",
+  "synthetic": true,
+  "coordinate_system": "local_metric_xy",
+  "source": "Fictional synthetic corridors; versioned fixture, not public map geometry",
+  "regions": ["harbour_arc", "canal_cross"],
+  "nodes": [
+    {"id":"ha_w0","point":{"x":0,"y":0},"source":"fictional fixture"},
+    {"id":"ha_e0","point":{"x":300,"y":0},"source":"fictional fixture"},
+    {"id":"ha_e1","point":{"x":300,"y":20},"source":"fictional fixture"},
+    {"id":"ha_w1","point":{"x":0,"y":20},"source":"fictional fixture"},
+    {"id":"cc_w0","point":{"x":500,"y":0},"source":"fictional fixture"},
+    {"id":"cc_e0","point":{"x":800,"y":0},"source":"fictional fixture"},
+    {"id":"cc_e1","point":{"x":800,"y":100},"source":"fictional fixture"},
+    {"id":"cc_w1","point":{"x":500,"y":100},"source":"fictional fixture"}
+  ],
+  "edges": [
+    {"id":"ha_east","region":"harbour_arc","from_node":"ha_w0","to_node":"ha_e0","geometry":[{"x":0,"y":0},{"x":300,"y":0}],"road_ref":"HA-101","road_name":"Harbour Arc East","road_class":"primary","direction":"eastbound","access":"allowed","connector":false,"source":"fictional fixture"},
+    {"id":"ha_west","region":"harbour_arc","from_node":"ha_e1","to_node":"ha_w1","geometry":[{"x":300,"y":20},{"x":0,"y":20}],"road_ref":"HA-101","road_name":"Harbour Arc West","road_class":"primary","direction":"westbound","access":"allowed","connector":false,"source":"fictional fixture"},
+    {"id":"ha_connector","region":"harbour_arc","from_node":"ha_e0","to_node":"ha_e1","geometry":[{"x":300,"y":0},{"x":300,"y":20}],"road_ref":"HA-101 Connector","road_name":"Harbour Arc Legal Connector","road_class":"connector","direction":"unknown","access":"allowed","connector":true,"source":"fictional fixture"},
+    {"id":"cc_north","region":"canal_cross","from_node":"cc_w0","to_node":"cc_e0","geometry":[{"x":500,"y":0},{"x":800,"y":0}],"road_ref":"CC-204","road_name":"Canal Cross North","road_class":"primary","direction":"eastbound","access":"allowed","connector":false,"source":"fictional fixture"},
+    {"id":"cc_south","region":"canal_cross","from_node":"cc_e1","to_node":"cc_w1","geometry":[{"x":800,"y":100},{"x":500,"y":100}],"road_ref":"CC-204","road_name":"Canal Cross South","road_class":"primary","direction":"westbound","access":"allowed","connector":false,"source":"fictional fixture"},
+    {"id":"cc_connector","region":"canal_cross","from_node":"cc_e0","to_node":"cc_e1","geometry":[{"x":800,"y":0},{"x":800,"y":100}],"road_ref":"CC-204 Connector","road_name":"Canal Cross Legal Connector","road_class":"connector","direction":"unknown","access":"allowed","connector":true,"source":"fictional fixture"}
+  ],
+  "landmarks": [
+    {"id":"ha_lamp","region":"harbour_arc","label":"Harbour Amber Lamp","aliases":["Amber Lamp","Harbour Lamp"],"point":{"x":150,"y":10},"related_edge_ids":["ha_east","ha_west","ha_connector"],"kind":"fictional lighting landmark","source":"fictional fixture"},
+    {"id":"ha_gate","region":"harbour_arc","label":"Harbour Fiction Gate","aliases":["Fiction Gate","Harbour Gate"],"point":{"x":220,"y":10},"related_edge_ids":["ha_east","ha_west"],"kind":"fictional gate","source":"fictional fixture"},
+    {"id":"cc_pump","region":"canal_cross","label":"Canal Blue Pump","aliases":["Blue Pump","Canal Pump"],"point":{"x":650,"y":50},"related_edge_ids":["cc_north","cc_south","cc_connector"],"kind":"fictional utility landmark","source":"fictional fixture"},
+    {"id":"cc_marker","region":"canal_cross","label":"Canal White Marker","aliases":["White Marker","Canal Marker"],"point":{"x":760,"y":50},"related_edge_ids":["cc_north","cc_south"],"kind":"fictional marker","source":"fictional fixture"}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "CrashBearing fictional resolver fixtures",
+  "synthetic": true,
+  "dataset_version": "synthetic-resolver-v1",
+  "coordinate_system": "local_metric_xy",
+  "source": "Synthetic, fictional corridors created for this repository",
+  "provenance": "No public map geometry or real-world landmarks are represented.",
+  "corridors": ["harbour_arc", "canal_cross"]
+}
