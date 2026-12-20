@@ -37,9 +37,9 @@ Baseline rule: pick nearest supplied GPS edge (ignoring staleness/`at_scene`), e
 ## Latency (`assess` + `check_engine`, warmup excluded)
 
 - Samples: **720** (20 passes × 36 cases)
-- Median: **12.935 ms**
-- p95: **15.565 ms**
-- Max: **18.303 ms**
+- Median: **15.029 ms**
+- p95: **28.491 ms**
+- Max: **52.726 ms**
 
 ## Breakdown by Category
 

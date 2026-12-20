@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-20T08:19:16.519518+00:00",
+  "generated_at": "2026-12-20T09:59:14.189827+00:00",
   "disclosure": "Standalone synthetic evaluation created during final release engineering (Member 4's independently authored benchmark was not present in the repository). Not field validation or real-corridor performance.",
   "dataset_version": "eval-synthetic-v1",
   "frozen_hashes": {
@@ -60,9 +60,9 @@
   },
   "latency_ms": {
     "sample_count": 720,
-    "median": 12.935,
-    "p95": 15.565,
-    "max": 18.303
+    "median": 15.029,
+    "p95": 28.491,
+    "max": 52.726
   },
   "by_category": {
     "clear": {
