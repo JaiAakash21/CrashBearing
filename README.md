@@ -1,42 +1,90 @@
-# CrashBearing operator console (Member 3, branch `feat/operator-ui`)
+# CrashBearing — IIT Madras Road Safety Hackathon (Track 3)
 
-Next.js 15 + TypeScript console for call-takers. Three panes: case input, offline Leaflet map (flat metric plane, no tiles, no external requests), and evidence/decision. A persistent banner reads "Simulation — Not for live dispatch." All cases are synthetic.
+**Simulation only — not for live dispatch.** All datasets, corridors, landmarks, and scenarios in this repository are synthetic fixtures. Continue approved emergency procedures independently of this tool.
 
-## Run
+CrashBearing helps call-takers resolve ambiguous, incomplete, or conflicting incident location clues on divided carriageways without relying on unverified or stale caller handset GPS. It produces deterministic candidate rankings with independent evidence explanations, asks at most one grounded clarifying question, preserves ties and abstains under conflict or insufficient evidence, and enforces explicit human confirmation or override backed by an immutable SQLite audit trail.
 
-```bash
-cd frontend
-npm install
-cp .env.example .env.local        # NEXT_PUBLIC_API_BASE, default http://localhost:8000
-npm run dev                       # console on http://localhost:3000
+## Architecture
+
+- **`backend/app/models.py`**: Frozen v1.0 Pydantic wire contract (dataset, observations, evidence, candidates, questions, decisions, audit events).
+- **`backend/app/resolver/engine.py`**: Deterministic synthetic-only candidate ranker using weighted independent evidence families (`road_region`: 3, `landmark`: 3, `relation`: 2, `direction`: 2, `gps`: 1). Eligible GPS requires confirmed at-scene status, coordinates, radius, timestamp, and age 0–120s.
+- **`backend/app/main.py` & `backend/app/store.py`**: FastAPI service exposing 7 routes (`/health`, `/dataset`, `/scenarios`, `/resolve`, `/clarify`, `/confirm`, `/audit/{run_id}`) with API-boundary safety guards and transactional compare-and-append SQLite persistence.
+- **`contracts/`**: Generated `openapi.json`, `schemas.json`, export script (`contracts/export.py`), and contract smoke fixtures.
+- **`data/synthetic/`**: Versioned fictional corridors (`harbour_arc`, `canal_cross`) and 4 demo scenarios (`synthetic-resolver-v1`).
+- **`frontend/`**: Next.js 15 + TypeScript operator console with three panes (case input, offline Leaflet `CRS.Simple` map with no external tiles, and evidence/decision/audit console).
+
+## Quick Start (Single Startup Procedure)
+
+### Prerequisites
+- Python 3.11+ (backend locked to `backend/requirements.lock.txt`)
+- Node.js 20+ and npm (frontend)
+
+### One-time install
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.lock.txt
+cd frontend && npm ci && cd ..
 ```
 
-Backend: point `NEXT_PUBLIC_API_BASE` at Member 1's FastAPI service (default `http://localhost:8000`; allow the console's origin in the backend CORS settings if the browser blocks requests). To work offline, `npm run mock` serves a scripted stand-in on port 8000.
+### Start both services locally
+**Windows (PowerShell):**
+```powershell
+.\scripts\start.ps1
+```
+**macOS / Linux:**
+```bash
+./scripts/start.sh
+```
 
-Checks: `npm run check` (typecheck, lint, production build). UI smoke test (needs the console and a backend running, plus `pip install playwright && playwright install chromium`): `python3 tests/smoke.py`.
+- Operator console: `http://localhost:3000`
+- Simulation API & OpenAPI docs: `http://localhost:8000/docs`
 
-## Contract status
+### Manual verification commands
+```powershell
+# Backend unit & resolver tests
+.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
 
-Types in `src/lib/types.ts` and requests in `src/lib/api.ts` follow `backend/contracts/openapi.json` (v1.0.0). `src/lib/adapt.ts` derives rank, ties, conflicts and missing families, because the API returns candidates only as `{edge_id, score, evidence[]}`.
+# API contract regeneration & diff check
+.\.venv\Scripts\python.exe -m contracts.export
+git diff --exit-code -- contracts
 
-**Not verified against the running backend.** Things the OpenAPI file does not settle (check with Jai, or run `python3 tests/smoke.py` adapted to the real scenario IDs):
+# Real-engine 7-route integration smoke check
+.\.venv\Scripts\python.exe -m scripts.integration_smoke
 
-1. `/clarify` `answer`: the console sends the option **id**. It also offers "Caller does not know / None of these / Skip" as `unknown` / `none` / `skip` unless the question already has those option ids. Confirm the backend accepts them, or whether it expects `option.value`.
-2. Stale revision error: only 200/422 are documented. The console treats HTTP 409 with "stale/revision" wording as stale and shows the message for any other error.
-3. `/health` has no schema. The console accepts any 200 whose `status` is absent or `ok` and whose `dataset_loaded` is not `false`.
-4. `/resolve` with `run_id` + `revision` is used for "Add as new evidence". Confirm this is the intended `new_evidence` path and that it reopens a decided run.
-5. `/confirm` is always sent with `edge_id`, for both `confirm` and `override`.
-6. `relation` is free text in the contract. The form offers at/near/before/after/opposite as suggestions only. Use the engine's real vocabulary.
-7. Observation `region` is a region ID (e.g. `veppur_corridor`). The console shows it as a dropdown labelled from the ID.
+# Frontend typecheck, lint, and production build
+cd frontend && npm run check
 
-## Dev mock
+# End-to-end Playwright workflow test & screenshot capture (servers running)
+python frontend/tests/smoke.py artifacts/screenshots
+```
 
-`dev-mock/server.mjs` mimics the seven endpoints with the same shapes, with **hand-scripted results for four demo cases** (A-01, A-02, B-01, B-02). It is not the resolver. `/health` reports `engine: "dev-mock"` and the UI then shows a visible flag. Edited or manual inputs get INSUFFICIENT plus a warning, never a fake ranking. Do not use mock output for the benchmark, screenshots, video or pitch. Run the real API instead (see the backend README) and point `NEXT_PUBLIC_API_BASE` at it.
+## Demo Scenarios (`data/synthetic/scenarios.json`)
 
-## Behaviour notes
+| Case ID | Expected Behavior |
+|---|---|
+| `synthetic-ha-ambiguity` | Divided carriageways (`ha_east` and `ha_west`) tie at score 6 (`AMBIGUOUS`). Asks `q-direction` (`East bound` / `West bound`). Answering `East bound` re-ranks to `PROVISIONAL` (`ha_east`, score 8). |
+| `synthetic-cc-stale-gps` | Caller GPS is 5 minutes old (>120s). GPS contributes `0` with a stale-GPS warning; text clues lead to `PROVISIONAL` (`cc_north`, score 8). |
+| `synthetic-missing` | Only off-map coordinates supplied. Abstains with `INSUFFICIENT` and suggests no segments. |
+| `synthetic-ha-conflict` | Reported road reference (`UNMAPPED-99`) conflicts with fixture data. Flags `CONFLICT` with a grounded clarifying question. |
 
-- No auto-confirm. Confirm needs an explicit candidate selection and a reason (3 to 500 characters). Override uses a separate control. Decision controls disappear once decided.
-- "Add as new evidence" resubmits edited inputs to the current run with its revision, so the backend can reopen review.
-- Single in-flight request guard on the client (double clicks, duplicate answers). Server remains the authority on stale or duplicate input.
-- The map draws the caller handset (pin + radius) separately from candidate road segments. There is never a "crash point" marker.
-- Not done: dark theme, Tamil UI strings (fonts fall back to Noto Sans Tamil / Latha for Tamil text in inputs), keyboard-only map selection (candidates can be selected from the list instead), real-corridor P1 data.
+## Verified Results
+
+- **Backend unit & resolver tests**: 23 / 23 passed (`.venv` with `backend/requirements.lock.txt`, FastAPI `0.141.1`).
+- **Contract export diff check**: Passed (`git diff --exit-code -- contracts` exit code `0`).
+- **Real-engine 7-route integration smoke test**: Passed (`synthetic-resolver-v1`, `synthetic-ha-ambiguity`, `OPERATOR_CONFIRMED` at revision `3`).
+- **Frontend `npm run check` (`tsc --noEmit`, `next lint`, `next build`)**: Passed with 0 errors and 0 warnings.
+- **Synthetic API smoke latency** (100 repeated `POST /resolve` calls across the 4 built-in demo scenarios via FastAPI `TestClient`, NOT held-out benchmark accuracy): median `15.47 ms`, p95 `18.25 ms`.
+- **Member 4 independent held-out benchmark**: **NOT PRESENT in repository** (no Member 4 branch, PR, held-out dataset, or benchmark script found). Accuracy metrics, wrong-suggestion counts, and held-out abstention rates are intentionally left unrecorded until Member 4 contributes the evaluation suite.
+
+## Screenshots
+
+- [Candidate comparison and clarification](artifacts/screenshots/candidate-comparison-clarification.png)
+- [Human decision and audit history](artifacts/screenshots/decision-audit-history.png)
+
+## Limitations & Safety Notes
+
+- Synthetic fixtures only; no public map tiles, no live routing, no emergency dispatch integration, and no patient data.
+- Evidence scores are deterministic heuristic sums, **not** calibrated probabilities.
+- Local SQLite audit storage (`.local/audit.sqlite3`) is restart-persistent but unauthenticated and not tamper-proof.
+- Member 4's independent held-out benchmark and real-corridor evaluation data are not yet included in this repository.
+- Additional documentation: [docs/INTEGRATION.md](docs/INTEGRATION.md), [docs/RESOLVER.md](docs/RESOLVER.md), [docs/DEMO_WALKTHROUGH.md](docs/DEMO_WALKTHROUGH.md), [docs/SUBMISSION_CHECKLIST.md](docs/SUBMISSION_CHECKLIST.md).
