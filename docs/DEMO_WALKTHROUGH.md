@@ -1,19 +1,26 @@
-# CrashBearing — 2–3 Minute Demo Walkthrough
+# CrashBearing — 2–3 Minute Demo Narration Script
 
 **Simulation only — all corridors and scenarios are synthetic.**
 
-1. **Problem framing (0:00–0:25)**
-   - Point out the persistent simulation banner and explain the Track 3 problem: callers on divided carriageways often report stale or displaced handset GPS. CrashBearing separates caller handset location from candidate road segments and refuses to auto-confirm.
-2. **Ambiguity & candidate comparison (0:25–1:05)**
-   - Select **`synthetic-ha-ambiguity: Harbour ambiguous divided carriageways`** and click **Resolve location**.
-   - Highlight on the offline metric map that `ha_east` (1) and `ha_west` (1) are drawn separately with no external map tiles and zero confidence percentages.
-   - Show the **Evidence** table (`road_region` +3, `landmark` +3, missing families explicitly listed) and the **Tied with** badge.
-3. **Clarification & re-ranking (1:05–1:40)**
-   - Click **East bound** in the single grounded clarifying question.
-   - Show the state transition from `AMBIGUOUS` (revision 1) to `PROVISIONAL` (revision 2) with `ha_east` leading. Note that **Confirm selected segment** remains disabled until a segment is explicitly selected and a reason is entered.
-4. **Human confirmation & audit export (1:40–2:15)**
-   - Select `ha_east`, enter a reason (e.g., *"Caller confirmed eastbound carriageway near Harbour Amber Lamp"*), and click **Confirm selected segment**.
-   - Click **View audit record** to show the immutable `resolve -> clarify -> confirm` sequence, then **Export audit JSON** to download the full record.
-5. **Reopening, abstention & safety guards (2:15–2:50)**
-   - Change **Travel direction** to **Westbound** and click **Add as new evidence** to show review reopening while preserving the prior decision in audit history.
-   - Switch to **`synthetic-cc-stale-gps`** to show the stale GPS warning (GPS contributes `0`), **`synthetic-missing`** to show clean abstention (`INSUFFICIENT`), and **`synthetic-ha-conflict`** to show `CONFLICT`.
+- **[0:00–0:25] Hook & Problem:**
+  > *"When a caller reports a crash on a divided highway, phone GPS alone can send responders to the wrong carriageway or across a median. CrashBearing helps call-takers resolve the crash location—not just the caller—without ever auto-confirming."*
+  Point to the persistent **Simulation — Not for live dispatch** banner and the offline metric map (zero external map tiles).
+
+- **[0:25–1:00] Ambiguity, Evidence & Tie Preservation:**
+  Select **`synthetic-ha-ambiguity`** and click **Resolve location**.
+  > *"Both carriageways—Harbour Arc East and West—tie at score 6. Notice there are no fake confidence percentages. The evidence panel explicitly shows road/region +3, landmark +3, and what clues are still missing, while the map tags both segments rank 1."*
+
+- **[1:00–1:35] Grounded Clarification & Re-ranking:**
+  Click **East bound** in the single clarifying question.
+  > *"CrashBearing asks at most one grounded question. Answering East bound deterministically re-ranks to Provisional at revision 2, with Harbour Arc East leading—yet Confirm stays disabled until a human explicitly selects a segment and enters a reason."*
+
+- **[1:35–2:10] Human Confirmation & Immutable Audit Export:**
+  Select **`ha_east`**, enter *"Caller confirmed eastbound carriageway near Harbour Amber Lamp"*, and click **Confirm selected segment**. Click **View audit record** and **Export audit JSON**.
+  > *"Every transition—resolve, clarify, confirm—is stored in a revision-checked SQLite audit log and exports cleanly as JSON. Per-session isolation keeps public demo users from seeing or editing each other's cases."*
+
+- **[2:10–2:50] Safety Guards & Evaluation Highlights:**
+  Change Travel direction to **Westbound** and click **Add as new evidence** to reopen review (preserving the prior decision in audit). Briefly load:
+  - **`synthetic-cc-stale-gps`**: stale GPS contributes `0` with explicit warning.
+  - **`synthetic-missing`**: clean `INSUFFICIENT` abstention with zero suggestions.
+  - **`synthetic-ha-conflict`**: flags `CONFLICT` instead of guessing.
+  > *"On our frozen 36-case synthetic evaluation, CrashBearing reached 92.3% precision and 95.8% safe abstention versus 20.0% precision and 20.8% safe abstention for a naive GPS/landmark baseline, with 12.9 ms median latency."*
